@@ -169,6 +169,31 @@ export async function apiDownloadFile(path: string, fallbackFilename: string): P
   }
 }
 
+/**
+ * Mengambil respons teks (mis. SVG vektor QR) dengan cookie sesi + auto-refresh 1x.
+ */
+export async function apiFetchText(path: string): Promise<string> {
+  const execute = () =>
+    fetch(`${DEFAULT_API_URL}${path}`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+  let response = await execute();
+  if (response.status === 401) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      response = await execute();
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  return response.text();
+}
+
 export function createIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();

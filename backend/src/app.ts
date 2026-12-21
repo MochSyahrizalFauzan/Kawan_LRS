@@ -4,6 +4,8 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import helmet from "helmet";
 import { HealthResponseSchema, SYSTEM_TIMEZONE } from "@kawan-lrs/shared";
 import { getWibTimestampParts } from "./core/auth-security/index.js";
+import { createMasterDataRouter } from "./modules/master-data/master-data.routes.js";
+import { createQrLinksRouter, type QrLinksRouterOptions } from "./modules/qr-links/qr-links.routes.js";
 import {
   createAuditLogsRouter,
   createAuthRouter,
@@ -22,6 +24,7 @@ function parseAllowedOrigins(rawOrigin?: string): string[] {
 
 export interface CreateAppOptions {
   readonly authRouterOptions?: AuthRouterOptions;
+  readonly qrLinksRouterOptions?: QrLinksRouterOptions;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -60,6 +63,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use("/api/auth", createAuthRouter(undefined, options.authRouterOptions));
   app.use("/api/rbac", createRbacRouter());
   app.use("/api/audit-logs", createAuditLogsRouter());
+
+  // Fase 2B — MOD-06 (Master Proyek & Personel) & MOD-05 (Generator QR & Tracking)
+  app.use("/api/master-data", createMasterDataRouter());
+  app.use("/api/qr-links", createQrLinksRouter(undefined, options.qrLinksRouterOptions));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
