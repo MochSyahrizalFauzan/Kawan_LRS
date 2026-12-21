@@ -6,7 +6,8 @@
 - **Package Manager**: WAJIB **`npm`** (dilarang `pnpm`, `yarn`, atau `bun`).
 - **Workspaces**:
   - `shared/` (`@kawan-lrs/shared`): Pure TypeScript + Zod contracts, constants, schemas (tanpa Node built-ins / Prisma).
-  - `backend/` (`@kawan-lrs/backend`): Node.js + ExpressJS (TypeScript) + Prisma ORM v6 (PostgreSQL default) + Redis/BullMQ + MinIO/S3.
+  - `backend/` (`@kawan-lrs/backend`): Node.js + ExpressJS (TypeScript) + Prisma ORM v6 (**MySQL 8 — `utf8mb4_unicode_ci`**, 19 tabel relasional 3NF) + Redis/BullMQ + MinIO/S3.
+    - **Aturan Prisma MySQL**: Dilarang memakai fitur khusus PostgreSQL (`String[]`, `Int[]`, `@db.Uuid`, `@db.Timestamptz`); wajib `@db.Char(36)` untuk UUID, `@db.Text` untuk narasi panjang (alasan skor `< 4`, uraian keluhan, RCA, koreksi, CAPA), dan `@db.VarChar(...)` terukur (`<= 191`) untuk kolom unique/ber-index.
   - `frontend/` (`@kawan-lrs/frontend`): Next.js (App Router) + React + Tailwind CSS v4 + TypeScript.
 - **Referensi READ-ONLY**:
   - `legacy-laravel/prototype_survey_LRS/` — DILARANG diubah/dihapus; hanya untuk acuan paritas fitur/data.

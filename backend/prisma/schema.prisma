@@ -1,25 +1,35 @@
 // =============================================================================
-// KAWAN LRS — Prisma ORM Schema (PostgreSQL Default)
-// PT Len Railway Systems — Modular Monolith Fase 0 Bootstrap
+// KAWAN LRS — Prisma ORM Schema (MySQL 8 — utf8mb4_unicode_ci, WIB +07:00)
+// PT Len Railway Systems — Fondasi Database Fase 1A (19 Tabel Relasional 3NF)
 //
-// Target 17 Tabel (akan ditambahkan pada Fase 1):
-// 1.  roles
-// 2.  permissions
-// 3.  role_permissions
-// 4.  users
-// 5.  user_permission_overrides
-// 6.  refresh_tokens
-// 7.  projects
-// 8.  personnel
-// 9.  qr_links
-// 10. qr_visit_logs
-// 11. survey_responses
-// 12. survey_answers
-// 13. complaints
-// 14. complaint_attachments
-// 15. import_batches
-// 16. notification_settings & notification_logs
-// 17. audit_logs & system_settings
+// Daftar 19 Tabel Relasional:
+//   Autentikasi & RBAC Dinamis (6):
+//     1.  roles
+//     2.  permissions
+//     3.  role_permissions
+//     4.  users
+//     5.  user_permission_overrides
+//     6.  refresh_tokens
+//   Master Data (2):
+//     7.  projects
+//     8.  personnel
+//   QR & Tracking (2):
+//     9.  qr_links
+//     10. qr_scan_logs
+//   Survei QOP-06-02 (2):
+//     11. survey_responses
+//     12. survey_answers
+//   Keluhan & RCA/CAPA (2):
+//     13. complaints
+//     14. complaint_attachments
+//   Impor & Rollback Terisolasi (1):
+//     15. import_batches
+//   Notifikasi & Konfigurasi (3):
+//     16. notification_recipients
+//     17. system_settings
+//     18. email_logs
+//   Audit Trail Immutable (1):
+//     19. audit_logs
 // =============================================================================
 
 generator client {
@@ -27,6 +37,599 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum QrLinkType {
+  GENERAL
+  PROJECT
+}
+
+enum QrCategoryMode {
+  LOCKED
+  OPEN
+}
+
+enum QrVisitStatus {
+  OPENED
+  SUBMITTED
+}
+
+enum SurveyCategoryCode {
+  A
+  B
+  C
+}
+
+enum SurveySource {
+  PUBLIC_GENERAL
+  PUBLIC_QR
+  EXCEL_IMPORT
+}
+
+enum ComplaintType {
+  TEKNIS
+  NON_TEKNIS
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ComplaintUrgency {
+  RENDAH
+  SEDANG
+  TINGGI
+  KRITIS
+}
+
+enum ComplaintSource {
+  PUBLIC_FORM
+  MANUAL_ADMIN
+  EXCEL_IMPORT
+}
+
+enum ImportBatchType {
+  SURVEY
+  COMPLAINT
+}
+
+enum ImportBatchMode {
+  APPEND
+  REPLACE
+}
+
+enum ImportBatchStatus {
+  COMMITTED
+  ROLLED_BACK
+}
+
+enum SettingValueType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+enum EmailEventType {
+  SURVEY_SUBMITTED
+  SURVEY_LOW_SCORE
+  COMPLAINT_SUBMITTED
+  TEST_EMAIL
+}
+
+enum EmailLogStatus {
+  QUEUED
+  SENT
+  FAILED
+  LOGGED
+}
+
+// =============================================================================
+// 1–6. AUTENTIKASI & RBAC DINAMIS
+// =============================================================================
+
+model Role {
+  id           String   @id @default(uuid()) @db.Char(36)
+  code         String   @unique @db.VarChar(64)
+  name         String   @db.VarChar(120)
+  unit         String?  @db.VarChar(150)
+  description  String?  @db.Text
+  isSystem     Boolean  @default(false) @map("is_system")
+  isInternal   Boolean  @default(true) @map("is_internal")
+  isSuperAdmin Boolean  @default(false) @map("is_super_admin")
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  rolePermissions RolePermission[]
+  users           User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id                String   @id @default(uuid()) @db.Char(36)
+  key               String   @unique @db.VarChar(100)
+  moduleCode        String   @map("module_code") @db.VarChar(16)
+  label             String   @db.VarChar(191)
+  description       String?  @db.Text
+  isAuditHardLocked Boolean  @default(false) @map("is_audit_hard_locked")
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  rolePermissions RolePermission[]
+  userOverrides   UserPermissionOverride[]
+
+  @@index([moduleCode])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Char(36)
+  permissionId String   @map("permission_id") @db.Char(36)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Char(36)
+  username     String    @unique @db.VarChar(64)
+  email        String    @unique @db.VarChar(191)
+  fullName     String    @map("full_name") @db.VarChar(150)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  roleId       String    @map("role_id") @db.Char(36)
+  unit         String?   @db.VarChar(150)
+  phone        String?   @db.VarChar(32)
+  isActive     Boolean   @default(true) @map("is_active")
+  isProtected  Boolean   @default(false) @map("is_protected")
+  lastLoginAt  DateTime? @map("last_login_at") @db.DateTime(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  role                 Role                     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permissionOverrides  UserPermissionOverride[] @relation("UserOverrides")
+  grantedOverrides     UserPermissionOverride[] @relation("GrantedOverrides")
+  refreshTokens        RefreshToken[]
+  createdQrLinks       QrLink[]                 @relation("QrLinkCreator")
+  createdImportBatches ImportBatch[]            @relation("ImportBatchCreator")
+  rolledBackBatches    ImportBatch[]            @relation("ImportBatchRollbackActor")
+  updatedSettings      SystemSetting[]          @relation("SystemSettingUpdater")
+  auditLogs            AuditLog[]               @relation("AuditLogActor")
+
+  @@index([roleId, isActive])
+  @@map("users")
+}
+
+model UserPermissionOverride {
+  id           String   @id @default(uuid()) @db.Char(36)
+  userId       String   @map("user_id") @db.Char(36)
+  permissionId String   @map("permission_id") @db.Char(36)
+  allowed      Boolean
+  reason       String?  @db.Text
+  grantedById  String?  @map("granted_by_id") @db.Char(36)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user       User       @relation("UserOverrides", fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedBy  User?      @relation("GrantedOverrides", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, permissionId])
+  @@index([permissionId])
+  @@index([grantedById])
+  @@map("user_permission_overrides")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  familyId  String    @map("family_id") @db.Char(36)
+  userAgent String?   @map("user_agent") @db.Text
+  ipAddress String?   @map("ip_address") @db.VarChar(45)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+// =============================================================================
+// 7–8. MASTER DATA PROYEK & PERSONEL
+// =============================================================================
+
+model Project {
+  id                    String        @id @default(uuid()) @db.Char(36)
+  code                  String        @unique @db.VarChar(64)
+  name                  String        @db.VarChar(191)
+  clientName            String        @map("client_name") @db.VarChar(191)
+  contractNumber        String?       @map("contract_number") @db.VarChar(100)
+  targetRespondentCount Int           @default(6) @map("target_respondent_count") @db.UnsignedInt
+  status                ProjectStatus @default(ACTIVE)
+  source                String        @default("manual") @db.VarChar(32)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  qrLinks         QrLink[]
+  surveyResponses SurveyResponse[]
+  complaints      Complaint[]
+
+  @@index([status, name])
+  @@map("projects")
+}
+
+model Personnel {
+  id           String   @id @default(uuid()) @db.Char(36)
+  employeeCode String?  @unique @map("employee_code") @db.VarChar(64)
+  name         String   @db.VarChar(150)
+  division     String   @db.VarChar(150)
+  whatsapp     String?  @db.VarChar(32)
+  email        String?  @unique @db.VarChar(191)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  qrLinks            QrLink[]
+  surveyResponses    SurveyResponse[]
+  assignedComplaints Complaint[]
+
+  @@index([isActive, name])
+  @@map("personnel")
+}
+
+// =============================================================================
+// 9–10. QR CODE & TRACKING KUNJUNGAN
+// =============================================================================
+
+model QrLink {
+  id                       String              @id @default(uuid()) @db.Char(36)
+  qrCodeLabel              String              @unique @map("qr_code_label") @db.VarChar(32)
+  shortCode                String              @unique @map("short_code") @db.VarChar(32)
+  title                    String              @db.VarChar(191)
+  type                     QrLinkType          @default(PROJECT)
+  categoryMode             QrCategoryMode      @default(OPEN) @map("category_mode")
+  lockedCategory           SurveyCategoryCode? @map("locked_category")
+  projectId                String?             @map("project_id") @db.Char(36)
+  personnelId              String?             @map("personnel_id") @db.Char(36)
+  prefillClientName        String?             @map("prefill_client_name") @db.VarChar(150)
+  prefillClientInstitution String?             @map("prefill_client_institution") @db.VarChar(191)
+  prefillClientRole        String?             @map("prefill_client_role") @db.VarChar(150)
+  prefillClientPhone       String?             @map("prefill_client_phone") @db.VarChar(32)
+  expiryPreset             String?             @map("expiry_preset") @db.VarChar(32)
+  expiresAt                DateTime?           @map("expires_at") @db.DateTime(3)
+  revokedAt                DateTime?           @map("revoked_at") @db.DateTime(3)
+  revokedReason            String?             @map("revoked_reason") @db.Text
+  openCount                Int                 @default(0) @map("open_count") @db.UnsignedInt
+  submitCount              Int                 @default(0) @map("submit_count") @db.UnsignedInt
+  lastOpenedAt             DateTime?           @map("last_opened_at") @db.DateTime(3)
+  lastSubmittedAt          DateTime?           @map("last_submitted_at") @db.DateTime(3)
+  lastDevice               String?             @map("last_device") @db.VarChar(64)
+  createdById              String?             @map("created_by_id") @db.Char(36)
+  createdAt                DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  project         Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  personnel       Personnel?       @relation(fields: [personnelId], references: [id], onDelete: SetNull)
+  createdBy       User?            @relation("QrLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  scanLogs        QrScanLog[]
+  surveyResponses SurveyResponse[]
+  complaints      Complaint[]
+
+  @@index([projectId, revokedAt, expiresAt])
+  @@index([type, createdAt])
+  @@index([createdById])
+  @@map("qr_links")
+}
+
+model QrScanLog {
+  id               String        @id @default(uuid()) @db.Char(36)
+  visitCode        String        @unique @map("visit_code") @db.VarChar(64)
+  qrLinkId         String        @map("qr_link_id") @db.Char(36)
+  status           QrVisitStatus @default(OPENED)
+  deviceType       String?       @map("device_type") @db.VarChar(32)
+  userAgent        String?       @map("user_agent") @db.Text
+  ipHash           String?       @map("ip_hash") @db.Char(64)
+  openedAt         DateTime      @default(now()) @map("opened_at") @db.DateTime(3)
+  submittedAt      DateTime?     @map("submitted_at") @db.DateTime(3)
+  durationSeconds  Int?          @map("duration_seconds") @db.UnsignedInt
+  surveyResponseId String?       @map("survey_response_id") @db.Char(36)
+
+  qrLink         QrLink          @relation(fields: [qrLinkId], references: [id], onDelete: Cascade)
+  surveyResponse SurveyResponse? @relation(fields: [surveyResponseId], references: [id], onDelete: SetNull)
+
+  @@index([qrLinkId, openedAt])
+  @@index([surveyResponseId])
+  @@map("qr_scan_logs")
+}
+
+// =============================================================================
+// 11–12. SURVEI KEPUASAN PELANGGAN (FRM-QOP-06-02 — AUDIT HARD-LOCK)
+// =============================================================================
+
+model SurveyResponse {
+  id                        String             @id @default(uuid()) @db.Char(36)
+  referenceNo               String             @unique @map("reference_no") @db.VarChar(64)
+  idempotencyKey            String?            @unique @map("idempotency_key") @db.VarChar(128)
+  source                    SurveySource       @default(PUBLIC_GENERAL)
+  category                  SurveyCategoryCode
+  language                  String             @default("id") @db.VarChar(8)
+  projectId                 String?            @map("project_id") @db.Char(36)
+  projectCodeSnapshot       String?            @map("project_code_snapshot") @db.VarChar(64)
+  projectNameSnapshot       String             @map("project_name_snapshot") @db.VarChar(191)
+  personnelId               String?            @map("personnel_id") @db.Char(36)
+  accompanyingPersonnelName String?            @map("accompanying_personnel_name") @db.VarChar(150)
+  qrLinkId                  String?            @map("qr_link_id") @db.Char(36)
+  importBatchId             String?            @map("import_batch_id") @db.Char(36)
+  respondentCode            String?            @map("respondent_code") @db.VarChar(64)
+  clientName                String             @map("client_name") @db.VarChar(150)
+  clientInstitution         String?            @map("client_institution") @db.VarChar(191)
+  clientSection             String?            @map("client_section") @db.VarChar(150)
+  clientRole                String?            @map("client_role") @db.VarChar(150)
+  clientPhone               String?            @map("client_phone") @db.VarChar(32)
+  clientEmail               String?            @map("client_email") @db.VarChar(191)
+  generalNotes              String?            @map("general_notes") @db.Text
+  hasLowScore               Boolean            @default(false) @map("has_low_score")
+  consentAccepted           Boolean            @default(true) @map("consent_accepted")
+  isRead                    Boolean            @default(false) @map("is_read")
+  submittedAt               DateTime           @default(now()) @map("submitted_at") @db.DateTime(3)
+  periodYear                Int                @map("period_year") @db.UnsignedSmallInt
+  periodMonth               Int                @map("period_month") @db.UnsignedTinyInt
+  datePrecision             String             @default("exact") @map("date_precision") @db.VarChar(16)
+  createdAt                 DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                 DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  project     Project?       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  personnel   Personnel?     @relation(fields: [personnelId], references: [id], onDelete: SetNull)
+  qrLink      QrLink?        @relation(fields: [qrLinkId], references: [id], onDelete: SetNull)
+  importBatch ImportBatch?   @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  answers     SurveyAnswer[]
+  qrScanLogs  QrScanLog[]
+
+  @@index([periodYear, periodMonth, projectId])
+  @@index([projectId, category, submittedAt])
+  @@index([hasLowScore, submittedAt])
+  @@index([importBatchId])
+  @@index([qrLinkId])
+  @@map("survey_responses")
+}
+
+model SurveyAnswer {
+  id                String             @id @default(uuid()) @db.Char(36)
+  surveyResponseId  String             @map("survey_response_id") @db.Char(36)
+  category          SurveyCategoryCode
+  indicatorCode     String             @map("indicator_code") @db.VarChar(8)
+  importanceScore   Int                @map("importance_score") @db.UnsignedTinyInt
+  satisfactionScore Int                @map("satisfaction_score") @db.UnsignedTinyInt
+  lowScoreReason    String?            @map("low_score_reason") @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+
+  surveyResponse SurveyResponse @relation(fields: [surveyResponseId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyResponseId, indicatorCode])
+  @@index([indicatorCode, satisfactionScore])
+  @@index([category, indicatorCode])
+  @@map("survey_answers")
+}
+
+// =============================================================================
+// 13–14. KELUHAN PELANGGAN (SATU ARAH), SLA 48 JAM & RCA/CAPA
+// =============================================================================
+
+model Complaint {
+  id                  String           @id @default(uuid()) @db.Char(36)
+  ticketNo            String           @unique @map("ticket_no") @db.VarChar(64)
+  idempotencyKey      String?          @unique @map("idempotency_key") @db.VarChar(128)
+  source              ComplaintSource  @default(PUBLIC_FORM)
+  language            String           @default("id") @db.VarChar(8)
+  projectId           String?          @map("project_id") @db.Char(36)
+  projectCodeSnapshot String?          @map("project_code_snapshot") @db.VarChar(64)
+  projectNameSnapshot String           @map("project_name_snapshot") @db.VarChar(191)
+  qrLinkId            String?          @map("qr_link_id") @db.Char(36)
+  importBatchId       String?          @map("import_batch_id") @db.Char(36)
+  reporterName        String           @map("reporter_name") @db.VarChar(150)
+  reporterCompany     String?          @map("reporter_company") @db.VarChar(191)
+  reporterContact     String?          @map("reporter_contact") @db.VarChar(100)
+  complaintType       ComplaintType    @map("complaint_type")
+  urgency             ComplaintUrgency @default(SEDANG)
+  title               String           @db.VarChar(191)
+  description         String           @db.Text
+  status              ComplaintStatus  @default(OPEN)
+  slaHours            Int              @default(48) @map("sla_hours") @db.UnsignedSmallInt
+  slaDueAt            DateTime         @map("sla_due_at") @db.DateTime(3)
+  inProgressAt        DateTime?        @map("in_progress_at") @db.DateTime(3)
+  resolvedAt          DateTime?        @map("resolved_at") @db.DateTime(3)
+  assignedPersonnelId String?          @map("assigned_personnel_id") @db.Char(36)
+  picName             String?          @map("pic_name") @db.VarChar(150)
+  projectManagerName  String?          @map("project_manager_name") @db.VarChar(150)
+  siteManagerName     String?          @map("site_manager_name") @db.VarChar(150)
+  projectAdminName    String?          @map("project_admin_name") @db.VarChar(150)
+  rootCauseAnalysis   String?          @map("root_cause_analysis") @db.Text
+  correctiveAction    String?          @map("corrective_action") @db.Text
+  preventiveAction    String?          @map("preventive_action") @db.Text
+  timelineNotes       Json?            @map("timeline_notes")
+  consentAccepted     Boolean          @default(true) @map("consent_accepted")
+  isRead              Boolean          @default(false) @map("is_read")
+  submittedAt         DateTime         @default(now()) @map("submitted_at") @db.DateTime(3)
+  periodYear          Int              @map("period_year") @db.UnsignedSmallInt
+  periodMonth         Int              @map("period_month") @db.UnsignedTinyInt
+  createdAt           DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  project           Project?              @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  assignedPersonnel Personnel?            @relation(fields: [assignedPersonnelId], references: [id], onDelete: SetNull)
+  qrLink            QrLink?               @relation(fields: [qrLinkId], references: [id], onDelete: SetNull)
+  importBatch       ImportBatch?          @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  attachments       ComplaintAttachment[]
+
+  @@index([status, slaDueAt])
+  @@index([periodYear, periodMonth, projectId])
+  @@index([complaintType, status])
+  @@index([importBatchId])
+  @@index([assignedPersonnelId, status])
+  @@map("complaints")
+}
+
+model ComplaintAttachment {
+  id             String   @id @default(uuid()) @db.Char(36)
+  complaintId    String   @map("complaint_id") @db.Char(36)
+  storageBucket  String   @map("storage_bucket") @db.VarChar(100)
+  objectKey      String   @unique @map("object_key") @db.VarChar(191)
+  originalName   String   @map("original_name") @db.VarChar(191)
+  mimeType       String   @map("mime_type") @db.VarChar(100)
+  sizeBytes      Int      @map("size_bytes") @db.UnsignedInt
+  sha256Checksum String?  @map("sha256_checksum") @db.Char(64)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@map("complaint_attachments")
+}
+
+// =============================================================================
+// 15. IMPOR EXCEL & ROLLBACK TERISOLASI
+// =============================================================================
+
+model ImportBatch {
+  id                    String            @id @default(uuid()) @db.Char(36)
+  batchCode             String            @unique @map("batch_code") @db.VarChar(64)
+  type                  ImportBatchType
+  mode                  ImportBatchMode   @default(APPEND)
+  status                ImportBatchStatus @default(COMMITTED)
+  fileName              String            @map("file_name") @db.VarChar(191)
+  detectedFormat        String?           @map("detected_format") @db.VarChar(64)
+  totalSourceRows       Int               @default(0) @map("total_source_rows") @db.UnsignedInt
+  importedCount         Int               @default(0) @map("imported_count") @db.UnsignedInt
+  skippedDuplicateCount Int               @default(0) @map("skipped_duplicate_count") @db.UnsignedInt
+  errorCount            Int               @default(0) @map("error_count") @db.UnsignedInt
+  metadata              Json?
+  createdById           String?           @map("created_by_id") @db.Char(36)
+  rolledBackById        String?           @map("rolled_back_by_id") @db.Char(36)
+  rolledBackAt          DateTime?         @map("rolled_back_at") @db.DateTime(3)
+  rollbackReason        String?           @map("rollback_reason") @db.Text
+  createdAt             DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+
+  createdBy       User?            @relation("ImportBatchCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rolledBackBy    User?            @relation("ImportBatchRollbackActor", fields: [rolledBackById], references: [id], onDelete: SetNull)
+  surveyResponses SurveyResponse[]
+  complaints      Complaint[]
+
+  @@index([type, status, createdAt])
+  @@index([createdById])
+  @@map("import_batches")
+}
+
+// =============================================================================
+// 16–18. NOTIFIKASI EMAIL & KONFIGURASI SISTEM
+// =============================================================================
+
+model NotificationRecipient {
+  id              String   @id @default(uuid()) @db.Char(36)
+  name            String   @db.VarChar(150)
+  email           String   @unique @db.VarChar(191)
+  isActive        Boolean  @default(true) @map("is_active")
+  notifySurvey    Boolean  @default(true) @map("notify_survey")
+  notifyLowScore  Boolean  @default(true) @map("notify_low_score")
+  notifyComplaint Boolean  @default(true) @map("notify_complaint")
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  emailLogs EmailLog[]
+
+  @@index([isActive, notifySurvey, notifyLowScore, notifyComplaint])
+  @@map("notification_recipients")
+}
+
+model SystemSetting {
+  key         String           @id @db.VarChar(100)
+  value       String           @db.Text
+  valueType   SettingValueType @default(STRING) @map("value_type")
+  category    String           @db.VarChar(64)
+  description String?          @db.Text
+  updatedById String?          @map("updated_by_id") @db.Char(36)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  updatedBy User? @relation("SystemSettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@map("system_settings")
+}
+
+model EmailLog {
+  id             String         @id @default(uuid()) @db.Char(36)
+  eventType      EmailEventType @map("event_type")
+  driver         String         @db.VarChar(32)
+  recipientId    String?        @map("recipient_id") @db.Char(36)
+  recipientEmail String         @map("recipient_email") @db.VarChar(191)
+  subject        String         @db.VarChar(191)
+  status         EmailLogStatus @default(QUEUED)
+  attemptCount   Int            @default(1) @map("attempt_count") @db.UnsignedTinyInt
+  errorMessage   String?        @map("error_message") @db.Text
+  payloadSummary String?        @map("payload_summary") @db.Text
+  referenceNo    String?        @map("reference_no") @db.VarChar(64)
+  sentAt         DateTime?      @map("sent_at") @db.DateTime(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  recipient NotificationRecipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, status, createdAt])
+  @@index([recipientEmail, createdAt])
+  @@index([recipientId])
+  @@map("email_logs")
+}
+
+// =============================================================================
+// 19. AUDIT TRAIL GLOBAL (IMMUTABLE / APPEND-ONLY — TANPA updatedAt)
+// =============================================================================
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Char(36)
+  actorUserId   String?  @map("actor_user_id") @db.Char(36)
+  actorName     String   @map("actor_name") @db.VarChar(150)
+  actorEmail    String?  @map("actor_email") @db.VarChar(191)
+  module        String   @db.VarChar(64)
+  action        String   @db.VarChar(100)
+  targetType    String?  @map("target_type") @db.VarChar(64)
+  targetId      String?  @map("target_id") @db.Char(36)
+  targetRef     String?  @map("target_ref") @db.VarChar(100)
+  reason        String?  @db.Text
+  beforePayload Json?    @map("before_payload")
+  afterPayload  Json?    @map("after_payload")
+  ipAddress     String?  @map("ip_address") @db.VarChar(45)
+  userAgent     String?  @map("user_agent") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  actor User? @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([module, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetRef, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
 }

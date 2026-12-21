@@ -10,11 +10,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src prisma",
     "test": "tsx --test src",
-    "db:generate": "prisma generate --schema=prisma/schema.prisma",
-    "db:migrate": "prisma migrate dev --schema=prisma/schema.prisma",
-    "db:push": "prisma db push --schema=prisma/schema.prisma",
+    "db:generate": "tsx prisma/run-prisma.ts generate --schema=prisma/schema.prisma",
+    "db:migrate": "tsx prisma/run-prisma.ts migrate dev --schema=prisma/schema.prisma",
+    "db:push": "tsx prisma/run-prisma.ts db push --schema=prisma/schema.prisma",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio --schema=prisma/schema.prisma"
+    "db:studio": "tsx prisma/run-prisma.ts studio --schema=prisma/schema.prisma"
   },
   "dependencies": {
     "@kawan-lrs/shared": "*",

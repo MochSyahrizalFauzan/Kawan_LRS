@@ -32,3 +32,9 @@ description: Aturan arsitektur Modular Monolith (CSR), keamanan endpoint publik,
 7. **Audit Hard-Lock & Anti-Lockout**:
    - Data responden survei tidak boleh dihapus permanen (kecuali rollback batch import terisolasi yang dicatat di Audit Trail).
    - Setiap operasi mutasi akun/role RBAC wajib memverifikasi keberadaan minimal 1 akun Super Admin aktif tersisa.
+8. **Standar Database MySQL 8 (`utf8mb4_unicode_ci`) & Prisma ORM**:
+   - Database utama menggunakan **MySQL 8 (`utf8mb4_unicode_ci`, zona waktu `+07:00` WIB)** dengan **19 tabel relasional (3NF)**.
+   - **DILARANG** memakai tipe/atribut khusus PostgreSQL (tipe array `String[]` / `Int[]`, `@db.Uuid`, `@db.Timestamptz`, `citext`).
+   - **WAJIB** menggunakan `@db.Char(36)` untuk seluruh kolom UUID (PK/FK).
+   - **WAJIB** menggunakan `@db.Text` untuk kolom narasi panjang (alasan skor `< 4`, catatan umum, uraian keluhan, RCA, tindakan koreksi, CAPA, error log, user-agent).
+   - **WAJIB** menggunakan `@db.VarChar(...)` terukur (`<= 191` untuk kolom unique/index agar aman terhadap batas prefix index InnoDB `utf8mb4` 3072 byte).

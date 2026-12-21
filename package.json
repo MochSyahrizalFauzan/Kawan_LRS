@@ -21,7 +21,7 @@
     "db:push": "npm run db:push -w backend",
     "db:seed": "npm run db:seed -w backend",
     "db:studio": "npm run db:studio -w backend",
-    "infra:up": "docker compose up -d",
+    "infra:up": "docker compose up -d mysql redis minio",
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f"
   },

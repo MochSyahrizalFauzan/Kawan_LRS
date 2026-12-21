@@ -1,25 +1,30 @@
 name: kawan-lrs
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: kawan-lrs-postgres
+  mysql:
+    image: mysql:8.4
+    container_name: kawan-lrs-mysql
     restart: unless-stopped
+    command:
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_unicode_ci"
+      - "--default-time-zone=+07:00"
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-kawan_lrs}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kawan_lrs_dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-kawan_lrs}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kawan_lrs}
+      MYSQL_USER: ${MYSQL_USER:-kawan_lrs}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-kawan_lrs_dev_password}
       TZ: Asia/Jakarta
-      PGTZ: Asia/Jakarta
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${MYSQL_PORT:-3307}:3306"
     volumes:
-      - kawan_pg_data:/var/lib/postgresql/data
+      - kawan_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kawan_lrs} -d ${POSTGRES_DB:-kawan_lrs}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
 
   redis:
     image: redis:7-alpine
@@ -71,13 +76,13 @@ services:
       NODE_ENV: production
       TZ: Asia/Jakarta
       PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-kawan_lrs}:${POSTGRES_PASSWORD:-kawan_lrs_dev_password}@postgres:5432/${POSTGRES_DB:-kawan_lrs}?schema=public
+      DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-rootpassword}@mysql:3306/${MYSQL_DATABASE:-kawan_lrs}
       REDIS_URL: redis://redis:6379
       MINIO_ENDPOINT: http://minio:9000
     ports:
       - "${BACKEND_PORT:-4000}:4000"
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -106,6 +111,6 @@ services:
       - backend
 
 volumes:
-  kawan_pg_data:
+  kawan_mysql_data:
   kawan_redis_data:
   kawan_minio_data:
