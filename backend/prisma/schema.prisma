@@ -129,6 +129,7 @@ enum EmailEventType {
   SURVEY_LOW_SCORE
   COMPLAINT_SUBMITTED
   TEST_EMAIL
+  SLA_BREACH_ALERT
 }
 
 enum EmailLogStatus {
