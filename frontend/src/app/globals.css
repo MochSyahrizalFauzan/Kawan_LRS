@@ -97,6 +97,26 @@ body {
   background: linear-gradient(90deg, var(--c-lrs-indigo) 0%, var(--c-lrs-sky) 55%, var(--c-lrs-red) 100%);
 }
 
+.kawan-btn-primary {
+  background: linear-gradient(180deg, #3337a6 0%, #262980 100%);
+  box-shadow: 0 2px 6px rgba(46, 49, 146, 0.28);
+}
+
+.kawan-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2e3192 0%, #1e2068 100%);
+}
+
+/* Native <dialog> scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 29, 61, 0.45);
+}
+
 @media (max-width: 767px) {
   .kawan-circuit-canvas {
     background: linear-gradient(180deg, #f7faff 0%, #ffffff 26%, #ffffff 74%, #f3f7fc 100%);

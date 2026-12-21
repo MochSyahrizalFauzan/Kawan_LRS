@@ -3,22 +3,44 @@ import cors from "cors";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import { HealthResponseSchema, SYSTEM_TIMEZONE } from "@kawan-lrs/shared";
+import { getWibTimestampParts } from "./core/auth-security/index.js";
+import {
+  createAuditLogsRouter,
+  createAuthRouter,
+  createRbacRouter,
+  type AuthRouterOptions,
+} from "./modules/rbac-audit/rbac-audit.routes.js";
 
-function formatWibIso(date: Date = new Date()): string {
-  const wibMs = date.getTime() + 7 * 60 * 60 * 1000;
-  const wib = new Date(wibMs);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${wib.getUTCFullYear()}-${pad(wib.getUTCMonth() + 1)}-${pad(wib.getUTCDate())}T${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}:${pad(wib.getUTCSeconds())}+07:00`;
+function parseAllowedOrigins(rawOrigin?: string): string[] {
+  const source = (rawOrigin ?? process.env.CORS_ORIGIN ?? "http://localhost:3000").trim();
+  const parsed = source
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : ["http://localhost:3000"];
 }
 
-export function createApp(): Express {
+export interface CreateAppOptions {
+  readonly authRouterOptions?: AuthRouterOptions;
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const allowedOrigins = parseAllowedOrigins();
 
   app.use(helmet());
   app.use(
     cors({
-      origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+      origin(origin, callback) {
+        // Izinkan request non-browser / same-origin (mis. curl, healthcheck, test) atau origin terdaftar
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
       credentials: true,
+      exposedHeaders: ["Content-Disposition"],
     }),
   );
   app.use(cookieParser());
@@ -29,10 +51,15 @@ export function createApp(): Express {
       status: "ok",
       service: "kawan-lrs-backend",
       timezone: SYSTEM_TIMEZONE,
-      timestampWib: formatWibIso(),
+      timestampWib: getWibTimestampParts().isoWib,
     });
     res.status(200).json(payload);
   });
+
+  // Fase 2A — Autentikasi Admin & MOD-08 (RBAC Dinamis + Audit Trail Global)
+  app.use("/api/auth", createAuthRouter(undefined, options.authRouterOptions));
+  app.use("/api/rbac", createRbacRouter());
+  app.use("/api/audit-logs", createAuditLogsRouter());
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
