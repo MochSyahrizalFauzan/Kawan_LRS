@@ -70,3 +70,5 @@ export * from "./rbac-audit.js";
 export * from "./master-data.js";
 export * from "./qr-links.js";
 export * from "./public-portal.js";
+export * from "./analytics.js";
+export * from "./surveys.js";

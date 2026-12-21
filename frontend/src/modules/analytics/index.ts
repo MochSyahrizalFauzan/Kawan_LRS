@@ -1,4 +1,4 @@
-export const ANALYTICS_MODULE = {
-  code: "MOD-02",
-  slug: "analytics",
-} as const;
+export * from "./api";
+export * from "./CsiGaugeSvg";
+export * from "./CsiTrendChartSvg";
+export * from "./ExecutiveDashboardWorkspace";

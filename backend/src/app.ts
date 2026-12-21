@@ -4,6 +4,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import helmet from "helmet";
 import { HealthResponseSchema, SYSTEM_TIMEZONE } from "@kawan-lrs/shared";
 import { getWibTimestampParts } from "./core/auth-security/index.js";
+import { createAnalyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { createMasterDataRouter } from "./modules/master-data/master-data.routes.js";
 import {
   createPublicPortalRouter,
@@ -16,6 +17,7 @@ import {
   createRbacRouter,
   type AuthRouterOptions,
 } from "./modules/rbac-audit/rbac-audit.routes.js";
+import { createSurveysRouter } from "./modules/surveys/surveys.routes.js";
 
 function parseAllowedOrigins(rawOrigin?: string): string[] {
   const source = (rawOrigin ?? process.env.CORS_ORIGIN ?? "http://localhost:3000").trim();
@@ -75,6 +77,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // Fase 2C — MOD-01 (Portal Publik Zero-Login: Gateway, Survei & Keluhan Satu Arah)
   app.use("/api/public", createPublicPortalRouter(undefined, options.publicPortalRouterOptions));
+
+  // Fase 2D — MOD-03 (Data Survei, Matriks CSI & Import/Rollback) & MOD-02 (Dashboard Analitik)
+  app.use("/api/surveys", createSurveysRouter());
+  app.use("/api/analytics", createAnalyticsRouter());
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

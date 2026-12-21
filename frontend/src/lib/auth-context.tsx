@@ -37,7 +37,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItemDefinition[] = [
     href: "/admin/surveys",
     label: "Data Survei",
     shortLabel: "Survei",
-    requiredAnyPermissions: ["survey.view", "survey.progress.view"],
+    requiredAnyPermissions: ["survey.view", "survey.progress.view", "survey.import"],
   },
   {
     href: "/admin/complaints",

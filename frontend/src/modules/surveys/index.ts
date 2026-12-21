@@ -1,4 +1,2 @@
-export const SURVEYS_MODULE = {
-  code: "MOD-03",
-  slug: "surveys",
-} as const;
+export * from "./api";
+export * from "./SurveysWorkspace";

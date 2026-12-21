@@ -11,5 +11,6 @@ export const CORE_EXCEL_REPORT_NAME = "CORE-03:excel-report" as const;
 export * from "./sanitize.js";
 export * from "./templates.js";
 export * from "./exporter.js";
+export * from "./pdf-exporter.js";
 export * from "./parser.js";
 export * from "./import-service.js";
