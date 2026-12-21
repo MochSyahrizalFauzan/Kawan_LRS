@@ -43,25 +43,23 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    container_name: kawan-lrs-minio
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: kawan-lrs-rustfs
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-kawan_minio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-kawan_minio_dev_password}
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-kawan_s3_access}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-kawan_s3_secret_dev_password}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
       TZ: Asia/Jakarta
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${S3_PORT:-9000}:9000"
+      - "${S3_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - kawan_minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
+      - kawan_s3_data:/data
+    command: ["/data"]
 
   backend:
     profiles: ["app"]
@@ -78,7 +76,8 @@ services:
       PORT: 4000
       DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-rootpassword}@mysql:3306/${MYSQL_DATABASE:-kawan_lrs}
       REDIS_URL: redis://redis:6379
-      MINIO_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://rustfs:9000
+      S3_FORCE_PATH_STYLE: "true"
     ports:
       - "${BACKEND_PORT:-4000}:4000"
     depends_on:
@@ -86,8 +85,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      rustfs:
+        condition: service_started
 
   frontend:
     profiles: ["app"]
@@ -113,4 +112,4 @@ services:
 volumes:
   kawan_mysql_data:
   kawan_redis_data:
-  kawan_minio_data:
+  kawan_s3_data:
