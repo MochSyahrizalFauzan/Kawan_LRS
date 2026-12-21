@@ -518,4 +518,31 @@ export class SurveysService {
       deletedRecordCount: result.deletedRecordCount,
     };
   }
+
+  /**
+   * Helper lintas modul (read-only) untuk Lonceng Notifikasi Dashboard (`MOD-07`).
+   */
+  async listUnreadSurveyNotifications(limit: number = 15) {
+    const { unreadCount, rows } = await this.repository.listUnreadForBell(limit);
+    return {
+      unreadCount,
+      items: rows.map((row) => ({
+        id: row.id,
+        referenceNo: row.referenceNo,
+        category: row.category,
+        clientName: row.clientName,
+        projectName: row.projectNameSnapshot,
+        hasLowScore: row.hasLowScore,
+        submittedAt: row.submittedAt,
+        submittedAtWib: formatWibDateTime(row.submittedAt),
+      })),
+    };
+  }
+
+  /**
+   * Helper lintas modul untuk menandai notifikasi survei sudah dibaca (`MOD-07`).
+   */
+  async markSurveysAsRead(surveyId?: string): Promise<number> {
+    return this.repository.markAsRead(surveyId);
+  }
 }

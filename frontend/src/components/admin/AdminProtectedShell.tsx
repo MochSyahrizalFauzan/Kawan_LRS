@@ -12,6 +12,7 @@ import {
   getFirstPermittedAdminPath,
   useAdminAuth,
 } from "@/lib/auth-context";
+import { NotificationBell } from "@/modules/settings";
 
 const SIDEBAR_COLLAPSE_KEY = "kawan_admin_sidebar_collapsed";
 
@@ -295,6 +296,7 @@ function ProtectedShellInner({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <NotificationBell />
             <span className="rounded-lg border border-blue-100 bg-[var(--c-lrs-blue-light)] px-2.5 py-1 text-[11px] font-bold text-[var(--c-lrs-blue)]">
               WIB (UTC+7)
             </span>

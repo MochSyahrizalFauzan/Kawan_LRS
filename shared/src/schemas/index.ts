@@ -72,3 +72,5 @@ export * from "./qr-links.js";
 export * from "./public-portal.js";
 export * from "./analytics.js";
 export * from "./surveys.js";
+export * from "./complaints.js";
+export * from "./settings.js";

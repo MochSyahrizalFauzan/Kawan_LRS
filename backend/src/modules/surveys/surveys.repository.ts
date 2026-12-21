@@ -199,4 +199,34 @@ export class SurveysRepository {
       },
     });
   }
+
+  async listUnreadForBell(limit: number = 15) {
+    const [unreadCount, rows] = await Promise.all([
+      this.db.surveyResponse.count({ where: { isRead: false } }),
+      this.db.surveyResponse.findMany({
+        where: { isRead: false },
+        orderBy: [{ submittedAt: "desc" }],
+        take: Math.max(1, Math.min(50, limit)),
+        select: {
+          id: true,
+          referenceNo: true,
+          category: true,
+          clientName: true,
+          projectNameSnapshot: true,
+          hasLowScore: true,
+          submittedAt: true,
+        },
+      }),
+    ]);
+
+    return { unreadCount, rows };
+  }
+
+  async markAsRead(surveyId?: string): Promise<number> {
+    const res = await this.db.surveyResponse.updateMany({
+      where: surveyId ? { id: surveyId, isRead: false } : { isRead: false },
+      data: { isRead: true },
+    });
+    return res.count;
+  }
 }

@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { HealthResponseSchema, SYSTEM_TIMEZONE } from "@kawan-lrs/shared";
 import { getWibTimestampParts } from "./core/auth-security/index.js";
 import { createAnalyticsRouter } from "./modules/analytics/analytics.routes.js";
+import { createComplaintsRouter } from "./modules/complaints/complaints.routes.js";
 import { createMasterDataRouter } from "./modules/master-data/master-data.routes.js";
 import {
   createPublicPortalRouter,
@@ -17,6 +18,10 @@ import {
   createRbacRouter,
   type AuthRouterOptions,
 } from "./modules/rbac-audit/rbac-audit.routes.js";
+import {
+  createSettingsRouter,
+  type SettingsRouterOptions,
+} from "./modules/settings/settings.routes.js";
 import { createSurveysRouter } from "./modules/surveys/surveys.routes.js";
 
 function parseAllowedOrigins(rawOrigin?: string): string[] {
@@ -32,6 +37,7 @@ export interface CreateAppOptions {
   readonly authRouterOptions?: AuthRouterOptions;
   readonly qrLinksRouterOptions?: QrLinksRouterOptions;
   readonly publicPortalRouterOptions?: PublicPortalRouterOptions;
+  readonly settingsRouterOptions?: SettingsRouterOptions;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -81,6 +87,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Fase 2D — MOD-03 (Data Survei, Matriks CSI & Import/Rollback) & MOD-02 (Dashboard Analitik)
   app.use("/api/surveys", createSurveysRouter());
   app.use("/api/analytics", createAnalyticsRouter());
+
+  // Fase 2E — MOD-04 (Keluhan, Kanban SLA 48 Jam & RCA/CAPA) & MOD-07 (Pengaturan & Notifikasi)
+  app.use("/api/complaints", createComplaintsRouter());
+  app.use("/api/settings", createSettingsRouter(undefined, options.settingsRouterOptions));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

@@ -13,4 +13,5 @@ export * from "./templates.js";
 export * from "./exporter.js";
 export * from "./pdf-exporter.js";
 export * from "./parser.js";
+export * from "./preview-store.js";
 export * from "./import-service.js";
