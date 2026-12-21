@@ -1,0 +1,32 @@
+// =============================================================================
+// KAWAN LRS — Prisma ORM Schema (PostgreSQL Default)
+// PT Len Railway Systems — Modular Monolith Fase 0 Bootstrap
+//
+// Target 17 Tabel (akan ditambahkan pada Fase 1):
+// 1.  roles
+// 2.  permissions
+// 3.  role_permissions
+// 4.  users
+// 5.  user_permission_overrides
+// 6.  refresh_tokens
+// 7.  projects
+// 8.  personnel
+// 9.  qr_links
+// 10. qr_visit_logs
+// 11. survey_responses
+// 12. survey_answers
+// 13. complaints
+// 14. complaint_attachments
+// 15. import_batches
+// 16. notification_settings & notification_logs
+// 17. audit_logs & system_settings
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

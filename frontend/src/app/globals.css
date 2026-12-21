@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+/* =========================================================================
+   KAWAN LRS — PT Len Railway Systems Corporate Design Tokens
+   Diturunkan langsung dari legacy-laravel/prototype_survey_LRS/resources/css/
+   ========================================================================= */
+
+:root {
+  /* Corporate Brand Identity */
+  --c-lrs-blue: #003b73;
+  --c-lrs-blue-dark: #002d59;
+  --c-lrs-navy-deep: #001d3d;
+  --c-lrs-blue-light: #ebf4ff;
+  --c-lrs-indigo: #2e3192;
+  --c-lrs-indigo-dark: #262980;
+  --c-lrs-red: #d94126;
+  --c-lrs-sky: #0ea5e9;
+
+  /* Light Corporate Surfaces & Text */
+  --c-surface-canvas: #f8fafc;
+  --c-surface-card: #ffffff;
+  --c-surface-tint: #f8fbff;
+  --c-surface-tint-deep: #eef5fc;
+  --c-text-primary: #0f172a;
+  --c-text-muted: #475569;
+  --c-border-subtle: #e2e8f0;
+  --c-border-strong: #cbd5e1;
+
+  /* Dual-Metric Survey Scores (FRM-QOP-06-02) */
+  --c-active-imp: #2563eb;
+  --c-active-imp-border: #1d4ed8;
+  --c-active-sat: #f59e0b;
+  --c-active-sat-low: #f59e0b;
+  --c-active-sat-low-border: #d97706;
+  --c-active-sat-high: #059669;
+  --c-active-sat-high-border: #047857;
+
+  /* Validation & Ticket / SLA Status */
+  --c-error: #e11d48;
+  --c-error-bg: #fff1f2;
+  --c-status-open-bg: #fef2f2;
+  --c-status-open-border: #fecaca;
+  --c-status-open-badge: #fee2e2;
+  --c-status-open-text: #991b1b;
+  --c-status-progress-bg: #fffbeb;
+  --c-status-progress-border: #fde68a;
+  --c-status-progress-badge: #fef3c7;
+  --c-status-progress-text: #92400e;
+  --c-status-resolved-bg: #ecfdf5;
+  --c-status-resolved-border: #a7f3d0;
+  --c-status-resolved-badge: #d1fae5;
+  --c-status-resolved-text: #065f46;
+}
+
+@theme inline {
+  --color-lrs-blue: var(--c-lrs-blue);
+  --color-lrs-blue-dark: var(--c-lrs-blue-dark);
+  --color-lrs-navy-deep: var(--c-lrs-navy-deep);
+  --color-lrs-blue-light: var(--c-lrs-blue-light);
+  --color-lrs-indigo: var(--c-lrs-indigo);
+  --color-lrs-red: var(--c-lrs-red);
+  --color-lrs-sky: var(--c-lrs-sky);
+  --color-surface-canvas: var(--c-surface-canvas);
+  --color-surface-card: var(--c-surface-card);
+  --color-text-primary: var(--c-text-primary);
+  --color-border-subtle: var(--c-border-subtle);
+  --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", "Instrument Sans", system-ui,
+    -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--c-surface-canvas);
+  color: var(--c-text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle Railway Systems Visual Cues (Pure CSS, Compositor-Friendly) */
+.kawan-circuit-canvas {
+  background: linear-gradient(112deg, #ffffff 0%, #ffffff 42%, #f8fbff 72%, #eef5fc 100%);
+}
+
+.kawan-circuit-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 82% at 82% 52%, #000 18%, transparent 76%);
+  mask-image: radial-gradient(ellipse 68% 82% at 82% 52%, #000 18%, transparent 76%);
+}
+
+.kawan-light-rail {
+  height: 3px;
+  background: linear-gradient(90deg, var(--c-lrs-indigo) 0%, var(--c-lrs-sky) 55%, var(--c-lrs-red) 100%);
+}
+
+@media (max-width: 767px) {
+  .kawan-circuit-canvas {
+    background: linear-gradient(180deg, #f7faff 0%, #ffffff 26%, #ffffff 74%, #f3f7fc 100%);
+  }
+
+  .kawan-circuit-grid {
+    background-size: 28px 28px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 26%, transparent 74%, #000 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 26%, transparent 74%, #000 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
