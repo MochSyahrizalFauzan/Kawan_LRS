@@ -7,6 +7,7 @@ import type {
   PersonnelListResponse,
   ProjectListItem,
   ProjectListResponse,
+  PublicProjectOption,
   UpdatePersonnelInput,
   UpdateProjectInput,
 } from "@kawan-lrs/shared";
@@ -127,6 +128,23 @@ export class MasterDataService {
   async getPersonnelById(id: string): Promise<PersonnelListItem | null> {
     const row = await this.repository.findPersonnelById(id);
     return row ? toPersonnelDto(row) : null;
+  }
+
+  /**
+   * Daftar proyek ACTIVE ringan untuk dropdown Portal Publik (`MOD-01`).
+   */
+  async listActiveProjectsForPublic(): Promise<PublicProjectOption[]> {
+    const { items } = await this.repository.listProjects({
+      activeOnly: true,
+      page: 1,
+      pageSize: 200,
+    });
+    return items.map((p) => ({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      clientName: p.clientName,
+    }));
   }
 
   // ===========================================================================

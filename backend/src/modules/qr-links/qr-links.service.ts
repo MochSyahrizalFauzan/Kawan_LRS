@@ -3,6 +3,7 @@ import type {
   CreateQrLinkInput,
   ListQrLinksQuery,
   ListQrScanLogsQuery,
+  PublicQrContext,
   QrComputedStatus,
   QrExpiryPreset,
   QrLinkListItem,
@@ -511,8 +512,117 @@ export class QrLinksService {
   }
 
   // ===========================================================================
-  // PUBLIC ZERO-LOGIN RESOLVER & CONVERSION HOOK (MOD-01)
+  // PUBLIC ZERO-LOGIN RESOLVER & READ-ONLY CONTEXT (MOD-01)
   // ===========================================================================
+
+  /**
+   * Memvalidasi status QR (aktif, belum dicabut/kedaluwarsa, proyek aktif) dan
+   * mengembalikan konteks read-only bagi Portal Publik (`MOD-01`) TANPA
+   * menaikkan `openCount` dan TANPA menulis `qr_scan_logs`.
+   */
+  async getPublicQrContext(rawShortCode: string): Promise<PublicQrContext> {
+    const normalized = rawShortCode.trim().toLowerCase();
+    if (!normalized) {
+      throw new QrLinksError(404, "QR_NOT_FOUND" satisfies QrResolveErrorCode, "Kode QR tidak valid.");
+    }
+
+    const row = await this.repository.findByShortCode(normalized);
+    if (!row) {
+      throw new QrLinksError(
+        404,
+        "QR_NOT_FOUND" satisfies QrResolveErrorCode,
+        "Tautan QR tidak ditemukan atau sudah dihapus.",
+      );
+    }
+
+    if (row.revokedAt) {
+      throw new QrLinksError(
+        410,
+        "QR_REVOKED" satisfies QrResolveErrorCode,
+        "Tautan QR ini telah dinonaktifkan (dicabut) oleh administrator.",
+        {
+          shortCode: row.shortCode,
+          qrCodeLabel: row.qrCodeLabel,
+          revokedAtWib: formatWibReadable(row.revokedAt),
+          revokedReason: row.revokedReason,
+        },
+      );
+    }
+
+    const now = new Date();
+    if (row.expiresAt && row.expiresAt.getTime() <= now.getTime()) {
+      throw new QrLinksError(
+        410,
+        "QR_EXPIRED" satisfies QrResolveErrorCode,
+        "Masa berlaku tautan QR ini telah berakhir.",
+        {
+          shortCode: row.shortCode,
+          qrCodeLabel: row.qrCodeLabel,
+          expiresAtWib: formatWibReadable(row.expiresAt),
+        },
+      );
+    }
+
+    let projectSummary: PublicQrContext["project"] = null;
+    if (row.type === "PROJECT") {
+      const liveProject = row.projectId
+        ? await this.masterDataService.getProjectById(row.projectId)
+        : null;
+      if (!liveProject || liveProject.status !== "ACTIVE") {
+        throw new QrLinksError(
+          410,
+          "PROJECT_INACTIVE" satisfies QrResolveErrorCode,
+          "Proyek terkait tautan QR ini sudah selesai atau diarsipkan.",
+          {
+            shortCode: row.shortCode,
+            qrCodeLabel: row.qrCodeLabel,
+            projectName: liveProject?.name ?? row.project?.name ?? null,
+            projectStatus: liveProject?.status ?? "ARCHIVED",
+          },
+        );
+      }
+      projectSummary = {
+        id: liveProject.id,
+        code: liveProject.code,
+        name: liveProject.name,
+        clientName: liveProject.clientName,
+        status: liveProject.status,
+      };
+    } else if (row.project) {
+      projectSummary = {
+        id: row.project.id,
+        code: row.project.code,
+        name: row.project.name,
+        clientName: row.project.clientName,
+        status: row.project.status,
+      };
+    }
+
+    return {
+      valid: true,
+      qrLinkId: row.id,
+      qrCodeLabel: row.qrCodeLabel,
+      shortCode: row.shortCode,
+      title: row.title,
+      type: row.type,
+      categoryMode: row.categoryMode,
+      lockedCategory: row.lockedCategory,
+      project: projectSummary,
+      personnel: row.personnel
+        ? {
+            id: row.personnel.id,
+            name: row.personnel.name,
+            division: row.personnel.division,
+          }
+        : null,
+      prefill: {
+        clientName: row.prefillClientName,
+        clientInstitution: row.prefillClientInstitution,
+        clientRole: row.prefillClientRole,
+        clientPhone: row.prefillClientPhone,
+      },
+    };
+  }
 
   async resolvePublicQrLink(
     rawShortCode: string,

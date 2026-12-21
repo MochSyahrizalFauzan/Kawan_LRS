@@ -5,6 +5,10 @@ import helmet from "helmet";
 import { HealthResponseSchema, SYSTEM_TIMEZONE } from "@kawan-lrs/shared";
 import { getWibTimestampParts } from "./core/auth-security/index.js";
 import { createMasterDataRouter } from "./modules/master-data/master-data.routes.js";
+import {
+  createPublicPortalRouter,
+  type PublicPortalRouterOptions,
+} from "./modules/public-portal/public-portal.routes.js";
 import { createQrLinksRouter, type QrLinksRouterOptions } from "./modules/qr-links/qr-links.routes.js";
 import {
   createAuditLogsRouter,
@@ -25,6 +29,7 @@ function parseAllowedOrigins(rawOrigin?: string): string[] {
 export interface CreateAppOptions {
   readonly authRouterOptions?: AuthRouterOptions;
   readonly qrLinksRouterOptions?: QrLinksRouterOptions;
+  readonly publicPortalRouterOptions?: PublicPortalRouterOptions;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -67,6 +72,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Fase 2B — MOD-06 (Master Proyek & Personel) & MOD-05 (Generator QR & Tracking)
   app.use("/api/master-data", createMasterDataRouter());
   app.use("/api/qr-links", createQrLinksRouter(undefined, options.qrLinksRouterOptions));
+
+  // Fase 2C — MOD-01 (Portal Publik Zero-Login: Gateway, Survei & Keluhan Satu Arah)
+  app.use("/api/public", createPublicPortalRouter(undefined, options.publicPortalRouterOptions));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
