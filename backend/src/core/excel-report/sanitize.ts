@@ -138,13 +138,11 @@ export function parseCsvToAoa(input: Buffer | string): string[][] {
     const ch = text[i];
 
     if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          currentField += '"';
-          i += 1;
-        } else {
-          inQuotes = false;
-        }
+      if (ch === '"' && text[i + 1] === '"') {
+        currentField += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
       } else {
         currentField += ch;
       }

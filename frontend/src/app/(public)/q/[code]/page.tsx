@@ -1,5 +1,4 @@
 import { headers } from "next/headers";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { COMPANY_NAME, type QrResolveErrorCode, type QrResolveResponse } from "@kawan-lrs/shared";
@@ -21,58 +20,52 @@ function getBlockedCopy(code: string, isEn: boolean): { badge: string; title: st
     case "QR_REVOKED":
       return isEn
         ? {
-            badge: "QR Link Revoked",
+            badge: "Access Restricted",
             title: "This Survey QR Link Has Been Deactivated",
-            subtitle:
-              "This QR link was deactivated by the administrator. You may still submit feedback or complaints via the general portal below.",
+            subtitle: `This survey link or QR Code has been revoked by an administrator of ${COMPANY_NAME}.`,
           }
         : {
-            badge: "Tautan QR Dicabut",
+            badge: "Akses Tautan Dibatasi",
             title: "Tautan QR Survei Ini Telah Dinonaktifkan",
-            subtitle:
-              "Tautan QR ini telah dicabut oleh administrator. Anda tetap dapat menyampaikan survei atau keluhan melalui portal umum di bawah ini.",
+            subtitle: `Tautan atau QR Code survei ini telah dicabut oleh administrator ${COMPANY_NAME}.`,
           };
     case "QR_EXPIRED":
       return isEn
         ? {
-            badge: "QR Link Expired",
+            badge: "Access Restricted",
             title: "This Survey QR Link Has Expired",
-            subtitle:
-              "The validity period of this QR code has ended (WIB). Please contact your project PIC or continue via the general portal.",
+            subtitle: `The validity period of this QR Code has ended (WIB). Please contact your project PIC or continue via the general portal.`,
           }
         : {
-            badge: "Tautan QR Kedaluwarsa",
-            title: "Masa Berlaku Tautan QR Telah Berakhir",
-            subtitle:
-              "Batas waktu akses QR Code ini telah berakhir (WIB). Silakan hubungi PIC proyek atau lanjutkan melalui portal umum.",
+            badge: "Akses Tautan Dibatasi",
+            title: "Tautan Survei Tidak Berlaku",
+            subtitle: `Tautan atau QR Code survei ini telah kedaluwarsa (WIB). Silakan hubungi PIC proyek atau lanjutkan melalui portal umum.`,
           };
     case "PROJECT_INACTIVE":
       return isEn
         ? {
             badge: "Project Closed",
             title: "The Associated Project Is No Longer Active",
-            subtitle:
-              "This project has been marked completed or archived. You may still reach PT Len Railway Systems via the general portal.",
+            subtitle: `This project has been marked completed or archived. You may still reach ${COMPANY_NAME} via the general portal.`,
           }
         : {
             badge: "Proyek Tidak Aktif",
             title: "Proyek Terkait Sudah Selesai atau Diarsipkan",
-            subtitle:
-              "Proyek yang terhubung dengan QR ini sudah tidak aktif. Anda tetap dapat menghubungi PT Len Railway Systems melalui portal umum.",
+            subtitle: `Proyek yang terhubung dengan QR ini sudah tidak aktif. Anda tetap dapat menghubungi ${COMPANY_NAME} melalui portal umum.`,
           };
     default:
       return isEn
         ? {
-            badge: "QR Link Not Found",
+            badge: "Access Restricted",
             title: "Survey QR Code Not Recognized",
             subtitle:
-              "The short link you scanned could not be found or has been removed. Please use the general portal below.",
+              "The short link you scanned could not be found or has been removed. Please use the general portal or complaint center below.",
           }
         : {
-            badge: "Tautan QR Tidak Ditemukan",
+            badge: "Akses Tautan Dibatasi",
             title: "Kode QR Tidak Dikenali",
             subtitle:
-              "Tautan pendek yang Anda pindai tidak ditemukan atau telah dihapus. Silakan lanjutkan melalui portal umum di bawah ini.",
+              "Tautan pendek yang Anda pindai tidak ditemukan atau telah dihapus. Silakan lanjutkan melalui portal umum atau pusat keluhan di bawah ini.",
           };
   }
 }
@@ -135,74 +128,89 @@ export default async function QrShortLinkPage({
 
   const copy = getBlockedCopy(errorCode, isEn);
 
+  /* Gaya qr-access-blocked-panel dari legacy-laravel/resources/views/clients/form.blade.php */
   return (
-    <section className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-      <div className="h-1.5 w-full bg-gradient-to-r from-[#003B73] via-sky-500 to-[#D32F2F]" aria-hidden="true" />
-
-      <div className="space-y-5 p-6 text-center sm:p-8">
-        <div className="flex flex-col items-center">
-          <Image
-            src="/images/logo.png"
-            alt={COMPANY_NAME}
-            width={120}
-            height={52}
-            className="h-10 w-auto object-contain"
+    <section
+      role="alert"
+      className="mx-auto my-4 max-w-2xl space-y-5 rounded-3xl border border-rose-200 bg-white p-6 text-center shadow-[0_10px_35px_-10px_rgba(190,18,60,0.16)] sm:my-8 sm:p-10"
+    >
+      <div
+        className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-600 shadow-xs"
+        aria-hidden="true"
+      >
+        <svg className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"
           />
-          <span className="mt-3 inline-flex rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-extrabold text-rose-800">
-            {copy.badge}
-          </span>
-        </div>
+        </svg>
+      </div>
 
-        <div className="space-y-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-            {copy.title}
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-600">{copy.subtitle}</p>
-        </div>
+      <div className="space-y-2">
+        <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-extrabold tracking-wider text-rose-700 uppercase">
+          {copy.badge}
+        </span>
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left text-xs text-slate-600">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-slate-500">{isEn ? "Short Code" : "Kode Tautan"}</span>
-            <code className="font-mono font-bold text-slate-800">/q/{code}</code>
-          </div>
-          {errorPayload?.details?.expiresAtWib && (
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-500">{isEn ? "Expired At" : "Berakhir Pada"}</span>
-              <span className="font-mono font-semibold text-slate-800">{errorPayload.details.expiresAtWib}</span>
-            </div>
-          )}
-          {errorPayload?.details?.revokedAtWib && (
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-500">{isEn ? "Deactivated At" : "Dinonaktifkan"}</span>
-              <span className="font-mono font-semibold text-slate-800">{errorPayload.details.revokedAtWib}</span>
-            </div>
-          )}
-          {errorPayload?.details?.revokedReason && (
-            <div className="mt-2 border-t border-slate-200 pt-2">
-              <span className="block font-semibold text-slate-500">{isEn ? "Reason" : "Catatan"}</span>
-              <p className="mt-0.5 text-slate-800">{errorPayload.details.revokedReason}</p>
-            </div>
-          )}
-        </div>
+        <h1 className="text-xl font-black tracking-tight text-slate-800 sm:text-2xl">{copy.title}</h1>
 
-        <div className="flex flex-col items-center justify-center gap-2.5 sm:flex-row">
-          <Link
-            href="/"
-            className="kawan-btn-primary inline-flex w-full items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold text-white sm:w-auto"
-          >
-            {isEn ? "Go to General Portal" : "Kembali ke Portal Umum"}
-          </Link>
-          <Link
-            href={isEn ? `/q/${encodeURIComponent(code)}` : `/q/${encodeURIComponent(code)}?lang=en`}
-            className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:w-auto"
-          >
-            {isEn ? "Lihat dalam Bahasa Indonesia" : "View in English"}
-          </Link>
-        </div>
-
-        <p className="border-t border-slate-100 pt-4 text-[11px] text-slate-400">
-          KAWAN LRS • {COMPANY_NAME}
+        <p className="mx-auto max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+          {copy.subtitle}
         </p>
+
+        <p className="text-xs leading-relaxed text-slate-500">
+          {isEn
+            ? "This access control supports document governance and process integrity in compliance with ISO 9001 and SMAP ISO 37001."
+            : "Pembatasan akses ini mendukung pengendalian dokumen dan integritas proses sesuai ISO 9001 dan SMAP ISO 37001."}
+        </p>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-4 text-left text-xs text-slate-600">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-slate-500">{isEn ? "Short Code" : "Kode Tautan"}</span>
+          <code className="font-mono font-bold text-slate-800">/q/{code}</code>
+        </div>
+        {errorPayload?.details?.expiresAtWib && (
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-500">{isEn ? "Expired At" : "Berakhir Pada"}</span>
+            <span className="font-mono font-semibold text-slate-800">{errorPayload.details.expiresAtWib}</span>
+          </div>
+        )}
+        {errorPayload?.details?.revokedAtWib && (
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-500">{isEn ? "Deactivated At" : "Dinonaktifkan"}</span>
+            <span className="font-mono font-semibold text-slate-800">{errorPayload.details.revokedAtWib}</span>
+          </div>
+        )}
+        {errorPayload?.details?.revokedReason && (
+          <div className="mt-2 border-t border-slate-200 pt-2">
+            <span className="block font-semibold text-slate-500">{isEn ? "Reason" : "Catatan"}</span>
+            <p className="mt-0.5 text-slate-800">{errorPayload.details.revokedReason}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
+        <Link
+          href={isEn ? "/keluhan?lang=en" : "/keluhan"}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#003B73] px-5 py-3 text-xs font-extrabold text-white shadow-sm transition-all hover:bg-[#002B54] sm:w-auto sm:text-sm"
+        >
+          <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+            />
+          </svg>
+          <span>{isEn ? "Submit via Complaint Center" : "Sampaikan via Pusat Keluhan (/keluhan)"}</span>
+        </Link>
+
+        <Link
+          href={isEn ? "/?lang=en" : "/"}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-extrabold text-slate-700 transition-all hover:bg-slate-50 sm:w-auto sm:text-sm"
+        >
+          <span>{isEn ? "Back to Service Gateway" : "Kembali ke Portal Umum"}</span>
+        </Link>
       </div>
     </section>
   );

@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  COMPANY_NAME,
   LOW_SATISFACTION_THRESHOLD,
   MIN_LOW_SCORE_REASON_LENGTH,
   SURVEY_CATEGORIES,
@@ -18,6 +19,12 @@ import { usePublicPortal } from "./PublicPortalContext";
 import { TurnstileWidget } from "./TurnstileWidget";
 
 const SURVEY_DRAFT_STORAGE_KEY = "kawan_lrs_draft_survey_v1";
+
+const CATEGORY_CARD_IMAGE: Record<SurveyCategoryCode, string> = {
+  A: "/images/card/dukunganLayanan.jpg",
+  B: "/images/card/pelaksanaanProyek.jpg",
+  C: "/images/card/masaPemeliharaan.jpg",
+};
 
 interface AnswerDraft {
   readonly importance: number;
@@ -54,6 +61,7 @@ export function SurveyFormView() {
   useEffect(() => {
     formStartedAtRef.current = Date.now();
   }, []);
+
   const [contextData, setContextData] = useState<PublicContextResponse | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
@@ -212,6 +220,29 @@ export function SurveyFormView() {
     [selectedCategory],
   );
 
+  // Hitung progres indikator terisi untuk sticky bar Langkah 2
+  const { completedCount, totalCount, progressPct } = useMemo(() => {
+    if (!activeCategoryDef) return { completedCount: 0, totalCount: 0, progressPct: 0 };
+    const total = activeCategoryDef.indicators.length;
+    let done = 0;
+    for (const ind of activeCategoryDef.indicators) {
+      const entry = answersByCode[ind.code];
+      if (!entry || entry.importance < 1 || entry.satisfaction < 1) continue;
+      if (
+        entry.satisfaction < LOW_SATISFACTION_THRESHOLD &&
+        entry.reason.trim().length < MIN_LOW_SCORE_REASON_LENGTH
+      ) {
+        continue;
+      }
+      done += 1;
+    }
+    return {
+      completedCount: done,
+      totalCount: total,
+      progressPct: total > 0 ? Math.round((done / total) * 100) : 0,
+    };
+  }, [activeCategoryDef, answersByCode]);
+
   function setIndicatorScore(code: string, field: "importance" | "satisfaction", score: number) {
     setAnswersByCode((prev) => {
       const current = prev[code] ?? { importance: 0, satisfaction: 0, reason: "" };
@@ -307,7 +338,8 @@ export function SurveyFormView() {
           clientPhone: clientPhone.trim() || null,
           clientEmail: clientEmail.trim() || null,
           projectId: qrContext?.project?.id ?? (projectId || null),
-          customProjectName: !qrContext?.project && !projectId ? (customProjectName.trim() || null) : null,
+          customProjectName:
+            !qrContext?.project && !projectId ? customProjectName.trim() || null : null,
           category: activeCategoryDef.code,
           language: lang,
           answers: compiledAnswers,
@@ -369,99 +401,213 @@ export function SurveyFormView() {
         categoryLabel={catLabel}
         smapUrl={receipt.smapUrl}
         gatewayHref={buildPublicHref("/")}
-        onReset={handleResetForNew}
+        onReset={isCategoryLocked ? undefined : handleResetForNew}
       />
     );
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header Halaman Survei */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={buildPublicHref("/")}
-          className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
-          {copy.backToGateway}
-        </Link>
-        {draftRestored && (
-          <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-800">
-            ✓ {copy.draftRestoredBadge}
-          </span>
-        )}
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      {/* 1. HERO BANNER KORPORAT OCC PT LEN RAILWAY SYSTEMS (Identik clients/portal/partials/header.blade.php) */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#003B73] p-5 text-white shadow-xl shadow-[#003B73]/25 sm:p-6 md:p-8">
+        {/* Garis Aksen Tri-Warna Corporate Len (Merah, Emas, Cyan) */}
+        <div
+          className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#D32F2F] via-[#F59E0B] to-[#38BDF8]"
+          aria-hidden="true"
+        />
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
-        <p className="text-xs font-extrabold tracking-wider text-[var(--c-lrs-blue)] uppercase">
-          {copy.surveyHeaderBadge}
+        {/* Ilustrasi OCC PT Len Railway Systems di Sisi Kanan */}
+        <div
+          className="pointer-events-none absolute -right-8 -bottom-6 h-[180px] w-[240px] bg-cover bg-right-bottom bg-no-repeat opacity-25 mix-blend-luminosity contrast-125 sm:w-[360px] md:right-0 md:bottom-0 md:h-full md:w-[480px] md:bg-contain md:opacity-35"
+          style={{
+            backgroundImage: "url('/images/bg-railway-control.jpg')",
+            maskImage: "linear-gradient(to left, rgba(0,0,0,1) 25%, transparent 95%)",
+            WebkitMaskImage: "linear-gradient(to left, rgba(0,0,0,1) 25%, transparent 95%)",
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Pendaran Halus Ambient Orb */}
+        <div
+          className="pointer-events-none absolute right-10 bottom-0 h-72 w-72 rounded-full"
+          style={{
+            background: "radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, transparent 70%)",
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -top-10 -right-10 h-48 w-48 rounded-full bg-white/5"
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 mb-3 flex items-center gap-3 sm:mb-4 sm:gap-3.5">
+          <div className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white px-2.5 shadow-md sm:h-11 sm:px-3 md:h-12">
+            <Image
+              src="/images/logo.png"
+              alt={`Logo ${COMPANY_NAME}`}
+              width={112}
+              height={40}
+              className="h-6 w-auto object-contain sm:h-7 md:h-8"
+            />
+          </div>
+          <div>
+            <h1 className="text-lg leading-tight font-extrabold tracking-tight text-white sm:text-xl md:text-2xl">
+              {isEn ? "Customer Satisfaction Survey" : "Survei Kepuasan Pelanggan"}
+            </h1>
+            <p className="mt-0.5 text-[11px] font-bold tracking-wider text-sky-200/90 uppercase">
+              {COMPANY_NAME}
+            </p>
+          </div>
+        </div>
+
+        <p className="relative z-10 mt-1 max-w-xl text-xs leading-relaxed text-blue-100/90 md:text-sm">
+          {isEn
+            ? "Every evaluation and insight you share is invaluable in improving the reliability of our railway systems and quality of service."
+            : "Setiap evaluasi dan masukan Anda sangat berharga bagi peningkatan keandalan sistem perkeretaapian dan mutu layanan kami."}
         </p>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-          {copy.surveyTitle}
-        </h1>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">{copy.surveySubtitle}</p>
 
         {qrContext?.project && (
-          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-slate-800">
-            <span className="font-mono font-bold text-[var(--c-lrs-blue)]">{qrContext.project.code}</span>{" "}
-            — <strong>{qrContext.project.name}</strong> ({qrContext.project.clientName})
-          </div>
-        )}
-
-        {qrError && (
-          <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
-            {qrError.message}
+          <div className="relative z-10 mt-4 inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs text-white backdrop-blur-xs">
+            <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#003B73]">
+              {qrContext.project.code}
+            </span>
+            <span className="font-bold">{qrContext.project.name}</span>
+            <span className="text-blue-100/80">({qrContext.project.clientName})</span>
           </div>
         )}
       </section>
 
-      {/* Pemilih Kategori (Opsi 2 Terbuka / General) — dilewati jika Opsi 1 Terkunci */}
-      {!isCategoryLocked && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-          <h2 className="text-sm font-extrabold text-slate-900">{copy.selectCategoryHeading}</h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-            {SURVEY_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat.code;
-              return (
-                <button
-                  key={cat.code}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.code)}
-                  className={[
-                    "rounded-2xl border p-4 text-left transition-all",
-                    active
-                      ? "border-[var(--c-lrs-blue)] bg-blue-50/70 ring-2 ring-blue-100"
-                      : "border-slate-200 bg-slate-50/60 hover:border-slate-300 hover:bg-white",
-                  ].join(" ")}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={[
-                        "rounded-lg px-2 py-0.5 font-mono text-xs font-extrabold",
-                        active ? "bg-[var(--c-lrs-blue)] text-white" : "bg-slate-200 text-slate-700",
-                      ].join(" ")}
-                    >
-                      {isEn ? `Category ${cat.code}` : `Kategori ${cat.code}`}
-                    </span>
-                    <span className="font-mono text-[11px] font-bold text-slate-500">
-                      {cat.indicators.length} {isEn ? "items" : "indikator"}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm font-extrabold text-slate-900">
-                    {isEn ? cat.nameEn : cat.nameId}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                    {isEn ? cat.descriptionEn : cat.descriptionId}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+      {/* Banner QR Error / Kategori Terkunci / Draf Dipulihkan */}
+      {qrError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-900 shadow-xs"
+        >
+          {qrError.message}
+        </div>
       )}
 
-      {/* Form Utama (tampil setelah kategori terpilih atau otomatis saat LOCKED) */}
+      {isCategoryLocked && activeCategoryDef && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 shadow-xs"
+        >
+          <svg
+            className="mt-0.5 h-5 w-5 shrink-0 text-amber-700"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <rect width="14" height="11" x="5" y="10" rx="2" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 10V7a4 4 0 118 0v3m-4 4v3" />
+          </svg>
+          <p className="min-w-0 text-xs leading-relaxed font-bold">
+            {copy.qrLockedNote(
+              `${activeCategoryDef.code} — ${isEn ? activeCategoryDef.nameEn : activeCategoryDef.nameId}`,
+            )}
+          </p>
+        </div>
+      )}
+
+      {/* =====================================================================
+          LANGKAH 1: PEMILIHAN KATEGORI (PROGRESSIVE DISCLOSURE — 3 KARTU FOTO)
+          Tampil saat kategori belum dipilih (Opsi 2 Terbuka / General)
+          ===================================================================== */}
+      {!activeCategoryDef && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6 md:p-7">
+            <h2 className="text-xl font-black tracking-tight text-slate-800 md:text-2xl">
+              {isEn ? "Select Satisfaction Survey Category" : "Pilih Kategori Survei Kepuasan"}
+            </h2>
+            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500 md:text-sm">
+              {isEn
+                ? "Please choose the service category you would like to evaluate first. Dual-metric indicators will appear progressively."
+                : "Silakan pilih kategori layanan yang ingin Anda evaluasi terlebih dahulu. Indikator pertanyaan penilaian ganda akan ditampilkan secara bertahap."}
+            </p>
+          </div>
+
+          {/* Grid 3 Kartu Kategori 3-Lapis (Full-Bleed + Soft Blur Desktop Hover + Gradient Overlay) */}
+          <div className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+            {SURVEY_CATEGORIES.map((cat) => (
+              <button
+                key={cat.code}
+                type="button"
+                onClick={() => setSelectedCategory(cat.code)}
+                className="category-select-card group relative flex min-h-[280px] cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border border-white/15 p-6 text-left shadow-[0_10px_30px_-10px_rgba(0,59,115,0.18)] ring-1 ring-slate-900/5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400/50 sm:min-h-[360px] lg:min-h-[420px] lg:p-7"
+              >
+                {/* Lapisan 1: Gambar Full-Bleed */}
+                <Image
+                  src={CATEGORY_CARD_IMAGE[cat.code]}
+                  alt={`${isEn ? "Category" : "Kategori"} ${cat.code}: ${isEn ? cat.nameEn : cat.nameId}`}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="category-card-img object-cover object-top"
+                />
+
+                {/* Lapisan 2: Gradient Overlay */}
+                <div
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#001A38]/95 via-[#002E63]/70 via-45% to-transparent transition-opacity duration-500"
+                  aria-hidden="true"
+                />
+
+                {/* Lapisan 3: Konten Kategori & Aksi */}
+                <div className="relative z-10 mt-auto pt-6">
+                  <h3 className="mt-1 text-xl leading-snug font-bold tracking-tight text-white lg:text-2xl">
+                    {isEn ? cat.nameEn : cat.nameId}
+                  </h3>
+                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-200/95">
+                    {isEn ? cat.descriptionEn : cat.descriptionId}
+                  </p>
+
+                  <div className="mt-6 flex items-center justify-between border-t border-white/15 pt-4">
+                    <span className="text-xs font-semibold text-white md:text-sm">
+                      {isEn ? "Select This Category" : "Pilih Kategori Ini"}
+                    </span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white shadow-xs backdrop-blur-sm transition-all duration-300 group-hover:translate-x-1.5 group-hover:bg-white group-hover:text-[#002E63]">
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Catatan Kerahasiaan Data */}
+          <div className="flex items-center gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/70 p-4 text-xs text-slate-600 sm:p-5">
+            <svg
+              className="h-5 w-5 shrink-0 text-[#003B73]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 3l7 4v5c0 4.5-3 8.2-7 9-4-.8-7-4.5-7-9V7l7-4z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9.5 12.2l1.8 1.8 3.4-3.8" />
+            </svg>
+            <p className="leading-relaxed">
+              {isEn
+                ? `Your evaluation data is protected and used internally by ${COMPANY_NAME} for continuous improvement of product and service reliability.`
+                : `Data evaluasi Anda dilindungi dan digunakan secara internal oleh ${COMPANY_NAME} untuk peningkatan keandalan produk dan layanan berkelanjutan.`}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          LANGKAH 2: FORMULIR INDIKATOR DINAMIS + IDENTITAS RESPONDEN
+          ===================================================================== */}
       {activeCategoryDef && (
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-6">
           {/* Honeypot tersembunyi anti-bot */}
           <div className="hidden" aria-hidden="true">
             <label htmlFor="survey-honeypot">Website</label>
@@ -476,27 +622,92 @@ export function SurveyFormView() {
             />
           </div>
 
-          {/* Identitas Responden & Proyek */}
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-extrabold text-slate-900">{copy.respondentSectionHeading}</h2>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+          {/* Sticky Progress Header Langkah 2 (Identik clients/portal/panels/survey.blade.php) */}
+          <div className="sticky top-[116px] z-20 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-[0_4px_20px_-4px_rgba(0,43,85,0.08)] backdrop-blur-md transition-all sm:top-[72px] sm:p-5 md:top-[84px] md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                  {isEn ? "Step 2:" : "Langkah 2:"}
+                </span>
+                <span className="rounded-lg bg-[#003B73] px-2.5 py-1 text-xs font-black text-white">
+                  {isEn ? `Category ${activeCategoryDef.code}` : `Kategori ${activeCategoryDef.code}`} —{" "}
+                  {isEn ? activeCategoryDef.nameEn : activeCategoryDef.nameId}
+                </span>
+              </div>
+
+              {!isCategoryLocked && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory(null)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-[#003B73]"
+                >
+                  <span>← {isEn ? "Change Category" : "Ganti Kategori"}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 pt-3 md:flex-row md:items-center">
+              <div>
+                <h2 className="text-base leading-snug font-black tracking-tight text-slate-800 md:text-lg">
+                  {isEn ? activeCategoryDef.nameEn : activeCategoryDef.nameId}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {isEn
+                    ? "Please rate both Importance and Satisfaction for each indicator below:"
+                    : "Mohon berikan penilaian Kepentingan dan Kepuasan pada indikator di bawah ini:"}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-xs font-bold text-slate-500">Progress:</span>
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-black text-[#003B73] tabular-nums">
+                  {completedCount} / {totalCount} {isEn ? "Completed" : "Terisi"}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full border border-slate-200/50 bg-slate-100">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#003B73] via-blue-600 to-sky-400 transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Kartu Identitas Responden & Proyek (Gradient biru lembut seperti general-mode-identity-card) */}
+          <section className="space-y-4 rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/60 p-5 shadow-[0_2px_12px_rgba(0,59,115,0.06)] md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100/90 pb-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="rounded-lg bg-[#003B73] px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-white uppercase">
+                  {qrContext?.project
+                    ? isEn
+                      ? "Project Survey"
+                      : "Survei Proyek"
+                    : isEn
+                      ? "General Survey"
+                      : "Survei Umum"}
+                </span>
+                <h3 className="text-sm font-extrabold text-slate-800 md:text-base">
+                  {copy.respondentSectionHeading}
+                </h3>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-blue-200/80 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs">
                 <input
                   id="survey-anonymous"
                   name="isAnonymous"
                   type="checkbox"
                   checked={isAnonymous}
                   onChange={(e) => setIsAnonymous(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-[var(--c-lrs-blue)]"
+                  className="h-4 w-4 rounded border-slate-300 text-[#003B73]"
                 />
                 <span>{copy.anonymousToggle}</span>
               </label>
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 text-sm sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
               {!isAnonymous && (
                 <div>
-                  <label htmlFor="survey-client-name" className="mb-1 block text-xs font-bold text-slate-700">
+                  <label htmlFor="survey-client-name" className="mb-1 block font-bold text-slate-700">
                     {copy.clientNameLabel} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -508,13 +719,13 @@ export function SurveyFormView() {
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                     placeholder={isEn ? "e.g. Budi Santoso" : "Contoh: Budi Santoso"}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 transition-all outline-none focus:border-[#003B73] focus:ring-2 focus:ring-blue-100 sm:text-sm"
                   />
                 </div>
               )}
 
               <div>
-                <label htmlFor="survey-client-institution" className="mb-1 block text-xs font-bold text-slate-700">
+                <label htmlFor="survey-client-institution" className="mb-1 block font-bold text-slate-700">
                   {copy.clientInstitutionLabel}
                 </label>
                 <input
@@ -525,12 +736,12 @@ export function SurveyFormView() {
                   value={clientInstitution}
                   onChange={(e) => setClientInstitution(e.target.value)}
                   placeholder="PT Kereta Api Indonesia (Persero)"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 transition-all outline-none focus:border-[#003B73] focus:ring-2 focus:ring-blue-100 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label htmlFor="survey-client-section" className="mb-1 block text-xs font-bold text-slate-700">
+                <label htmlFor="survey-client-section" className="mb-1 block font-bold text-slate-700">
                   {copy.clientSectionLabel}
                 </label>
                 <input
@@ -539,12 +750,13 @@ export function SurveyFormView() {
                   type="text"
                   value={clientSection}
                   onChange={(e) => setClientSection(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                  placeholder={isEn ? "e.g. Operations Division" : "Contoh: Divisi Operasi"}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 transition-all outline-none focus:border-[#003B73] focus:ring-2 focus:ring-blue-100 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label htmlFor="survey-client-role" className="mb-1 block text-xs font-bold text-slate-700">
+                <label htmlFor="survey-client-role" className="mb-1 block font-bold text-slate-700">
                   {copy.clientRoleLabel}
                 </label>
                 <input
@@ -554,27 +766,30 @@ export function SurveyFormView() {
                   autoComplete="organization-title"
                   value={clientRole}
                   onChange={(e) => setClientRole(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                  placeholder={isEn ? "e.g. Project Manager" : "Contoh: Manajer Proyek"}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 transition-all outline-none focus:border-[#003B73] focus:ring-2 focus:ring-blue-100 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label htmlFor="survey-client-phone" className="mb-1 block text-xs font-bold text-slate-700">
+                <label htmlFor="survey-client-phone" className="mb-1 block font-bold text-slate-700">
                   {copy.clientPhoneLabel}
                 </label>
                 <input
                   id="survey-client-phone"
                   name="clientPhone"
                   type="tel"
+                  inputMode="tel"
                   autoComplete="tel"
                   value={clientPhone}
                   onChange={(e) => setClientPhone(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                  placeholder="0812 3456 7890"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 transition-all outline-none focus:border-[#003B73] focus:ring-2 focus:ring-blue-100 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label htmlFor="survey-client-email" className="mb-1 block text-xs font-bold text-slate-700">
+                <label htmlFor="survey-client-email" className="mb-1 block font-bold text-slate-700">
                   {copy.clientEmailLabel}
                 </label>
                 <input
@@ -584,176 +799,155 @@ export function SurveyFormView() {
                   autoComplete="email"
                   value={clientEmail}
                   onChange={(e) => setClientEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                  placeholder="nama@instansi.co.id"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 transition-all outline-none focus:border-[#003B73] focus:ring-2 focus:ring-blue-100 sm:text-sm"
                 />
               </div>
-
-              {/* Pilih Proyek (jika bukan QR Proyek terkunci) */}
-              {!qrContext?.project && (
-                <>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="survey-project-id" className="mb-1 block text-xs font-bold text-slate-700">
-                      {copy.projectLabel}
-                    </label>
-                    <select
-                      id="survey-project-id"
-                      name="projectId"
-                      disabled={loadingContext}
-                      value={projectId}
-                      onChange={(e) => setProjectId(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
-                    >
-                      <option value="">{copy.projectGeneralOption}</option>
-                      {(contextData?.projects ?? []).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          [{p.code}] {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {!projectId && (
-                    <div className="sm:col-span-2">
-                      <label htmlFor="survey-custom-project" className="mb-1 block text-xs font-bold text-slate-700">
-                        {isEn ? "Project / Service Name (Optional)" : "Nama Proyek / Layanan (Opsional)"}
-                      </label>
-                      <input
-                        id="survey-custom-project"
-                        name="customProjectName"
-                        type="text"
-                        value={customProjectName}
-                        onChange={(e) => setCustomProjectName(e.target.value)}
-                        placeholder={copy.customProjectPlaceholder}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
-                      />
-                    </div>
-                  )}
-                </>
-              )}
             </div>
           </section>
 
-          {/* Daftar Indikator Dual-Metric Skala 1–5 */}
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
-            <div className="border-b border-slate-100 pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  {isEn
-                    ? `Category ${activeCategoryDef.code}: ${activeCategoryDef.nameEn}`
-                    : `Kategori ${activeCategoryDef.code}: ${activeCategoryDef.nameId}`}
-                </h2>
-                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--c-lrs-blue)]">
-                  {activeCategoryDef.indicators.length} {isEn ? "Indicators" : "Indikator"}
-                </span>
-              </div>
+          {/* Daftar Kartu Indikator Dual-Metric (.q-card identik survey-card.blade.php) */}
+          <div className="space-y-4">
+            {activeCategoryDef.indicators.map((ind) => {
+              const entry = answersByCode[ind.code] ?? { importance: 0, satisfaction: 0, reason: "" };
+              const needsReason =
+                entry.satisfaction > 0 && entry.satisfaction < LOW_SATISFACTION_THRESHOLD;
+              const reasonLen = entry.reason.trim().length;
 
-              {/* Panduan Visual Skala 1–5 */}
-              <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-rose-500 via-amber-300 to-emerald-500" />
-                <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
-                  <span className="text-rose-600">{copy.scaleGuideLow}</span>
-                  <span className="text-slate-500">{copy.scaleGuideNeutral}</span>
-                  <span className="text-emerald-700">{copy.scaleGuideHigh}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {activeCategoryDef.indicators.map((ind) => {
-                const entry = answersByCode[ind.code] ?? { importance: 0, satisfaction: 0, reason: "" };
-                const needsReason =
-                  entry.satisfaction > 0 && entry.satisfaction < LOW_SATISFACTION_THRESHOLD;
-                const reasonLen = entry.reason.trim().length;
-
-                return (
-                  <div
-                    key={ind.code}
-                    className={[
-                      "rounded-2xl border p-4 transition-colors",
-                      needsReason ? "border-amber-300 bg-amber-50/35" : "border-slate-200 bg-slate-50/40",
-                    ].join(" ")}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 shrink-0 rounded-lg bg-[var(--c-lrs-blue)] px-2 py-0.5 font-mono text-xs font-extrabold text-white">
-                        {ind.code}
-                      </span>
-                      <p className="text-sm font-bold text-slate-900">
+              return (
+                <article
+                  key={ind.code}
+                  className="q-card w-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all duration-200 hover:border-slate-300 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] sm:p-5 md:p-6"
+                >
+                  {/* Header Pertanyaan */}
+                  <div className="mb-4 flex items-start gap-3">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 font-mono text-xs font-black text-[#003B73] shadow-2xs sm:h-8 sm:w-8 sm:text-sm">
+                      {ind.code}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm leading-snug font-bold text-slate-800 md:text-base">
                         {isEn ? ind.textEn : ind.textId}
-                      </p>
+                      </h3>
+                    </div>
+                  </div>
+
+                  {/* Blok Dual-Metric Vertikal */}
+                  <div className="space-y-3.5 border-t border-slate-100 pt-3">
+                    {/* Baris 1: Tingkat Kepentingan */}
+                    <fieldset className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <legend className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-700">
+                          <span className="h-2 w-2 rounded-full bg-blue-600" aria-hidden="true" />
+                          <span>{copy.importanceLabel}</span>
+                          <span className="text-rose-500">*</span>
+                        </legend>
+                        <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
+                          {isEn
+                            ? "1: Not Important → 5: Very Important"
+                            : "1: Sangat Tidak Penting → 5: Sangat Penting"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+                        {SCORE_OPTIONS.map((score) => {
+                          const selected = entry.importance === score;
+                          return (
+                            <button
+                              key={score}
+                              type="button"
+                              aria-pressed={selected}
+                              aria-label={`${ind.code} ${copy.importanceLabel} ${score}`}
+                              onClick={() => setIndicatorScore(ind.code, "importance", score)}
+                              className={[
+                                "score-btn flex h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-xl border font-mono text-sm font-extrabold shadow-2xs transition-all duration-150 focus:outline-none active:scale-95 sm:h-12 sm:text-base",
+                                selected
+                                  ? "active-imp"
+                                  : "border-slate-200 bg-slate-50/90 text-slate-700 hover:border-slate-300 hover:bg-white",
+                              ].join(" ")}
+                            >
+                              {score}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+
+                    {/* Panduan Visual Skala di Tengah Setiap Kartu */}
+                    <div className="my-2 px-1 select-none" aria-hidden="true">
+                      <div className="relative h-1 w-full rounded-full bg-gradient-to-r from-red-500 via-slate-300 to-emerald-500">
+                        <div className="absolute top-1/2 -left-1 h-2 w-2 -translate-y-1/2 rounded-full bg-red-500 shadow-2xs" />
+                        <div className="absolute top-1/2 left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-400 shadow-2xs" />
+                        <div className="absolute top-1/2 -right-1 h-2 w-2 -translate-y-1/2 rounded-full bg-emerald-500 shadow-2xs" />
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold tracking-tight">
+                        <span className="text-red-500">
+                          {isEn ? "Dissatisfied / Not Important" : "Kurang Puas / Tidak Penting"}
+                        </span>
+                        <span className="font-semibold text-slate-400">{isEn ? "Neutral" : "Netral"}</span>
+                        <span className="text-emerald-600">
+                          {isEn ? "Very Satisfied / Very Important" : "Sangat Puas / Sangat Penting"}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2">
-                      {/* Tingkat Kepentingan (I) */}
-                      <fieldset>
-                        <legend className="mb-1.5 text-xs font-bold text-slate-600">
-                          {copy.importanceLabel} <span className="text-rose-500">*</span>
+                    {/* Baris 2: Tingkat Kepuasan */}
+                    <fieldset className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <legend className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-700">
+                          <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                          <span>{copy.satisfactionLabel}</span>
+                          <span className="text-rose-500">*</span>
                         </legend>
-                        <div className="grid grid-cols-5 gap-1.5">
-                          {SCORE_OPTIONS.map((score) => {
-                            const selected = entry.importance === score;
-                            return (
-                              <button
-                                key={score}
-                                type="button"
-                                aria-pressed={selected}
-                                aria-label={`${ind.code} ${copy.importanceLabel} ${score}`}
-                                onClick={() => setIndicatorScore(ind.code, "importance", score)}
-                                className={[
-                                  "flex h-11 items-center justify-center rounded-xl border font-mono text-sm font-extrabold transition-all",
-                                  selected
-                                    ? "border-[var(--c-lrs-blue)] bg-[var(--c-lrs-blue)] text-white shadow-2xs"
-                                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60",
-                                ].join(" ")}
-                              >
-                                {score}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </fieldset>
+                        <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
+                          {isEn
+                            ? "1: Very Dissatisfied → 5: Very Satisfied"
+                            : "1: Sangat Tidak Puas → 5: Sangat Puas"}
+                        </span>
+                      </div>
 
-                      {/* Tingkat Kepuasan (S) */}
-                      <fieldset>
-                        <legend className="mb-1.5 text-xs font-bold text-slate-600">
-                          {copy.satisfactionLabel} <span className="text-rose-500">*</span>
-                        </legend>
-                        <div className="grid grid-cols-5 gap-1.5">
-                          {SCORE_OPTIONS.map((score) => {
-                            const selected = entry.satisfaction === score;
-                            const isLow = score < LOW_SATISFACTION_THRESHOLD;
-                            return (
-                              <button
-                                key={score}
-                                type="button"
-                                aria-pressed={selected}
-                                aria-label={`${ind.code} ${copy.satisfactionLabel} ${score}`}
-                                onClick={() => setIndicatorScore(ind.code, "satisfaction", score)}
-                                className={[
-                                  "flex h-11 items-center justify-center rounded-xl border font-mono text-sm font-extrabold transition-all",
-                                  selected
-                                    ? isLow
-                                      ? "border-amber-600 bg-amber-600 text-white shadow-2xs"
-                                      : "border-emerald-600 bg-emerald-600 text-white shadow-2xs"
-                                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60",
-                                ].join(" ")}
-                              >
-                                {score}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </fieldset>
-                    </div>
+                      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+                        {SCORE_OPTIONS.map((score) => {
+                          const selected = entry.satisfaction === score;
+                          const isLow = score < LOW_SATISFACTION_THRESHOLD;
+                          return (
+                            <button
+                              key={score}
+                              type="button"
+                              aria-pressed={selected}
+                              aria-label={`${ind.code} ${copy.satisfactionLabel} ${score}`}
+                              onClick={() => setIndicatorScore(ind.code, "satisfaction", score)}
+                              className={[
+                                "score-btn flex h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-xl border font-mono text-sm font-extrabold shadow-2xs transition-all duration-150 focus:outline-none active:scale-95 sm:h-12 sm:text-base",
+                                selected
+                                  ? isLow
+                                    ? "active-sat-low"
+                                    : "active-sat-high"
+                                  : "border-slate-200 bg-slate-50/90 text-slate-700 hover:border-slate-300 hover:bg-white",
+                              ].join(" ")}
+                            >
+                              {score}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
 
-                    {/* Kolom Alasan Wajib jika Skor Kepuasan < 4 */}
+                    {/* Blok Keterangan Wajib Kondisional (Muncul jika Skor Kepuasan < 4) */}
                     {needsReason && (
-                      <div className="mt-3.5 rounded-xl border border-amber-300 bg-white p-3">
-                        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <div className="reason-block mt-3 border-t border-rose-100 pt-3">
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                           <label
                             htmlFor={`reason-${ind.code}`}
-                            className="text-xs font-extrabold text-amber-900"
+                            className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-rose-600"
                           >
-                            {copy.lowScoreReasonLabel} <span className="text-rose-600">*</span>
+                            <span className="font-extrabold">
+                              {isEn ? "*Required Explanation" : "*Keterangan Wajib Diisi"}
+                            </span>
+                            <span className="text-[11px] font-normal text-slate-400">
+                              {isEn
+                                ? `(low satisfaction · min. ${MIN_LOW_SCORE_REASON_LENGTH} characters)`
+                                : `(nilai kepuasan rendah · minimal ${MIN_LOW_SCORE_REASON_LENGTH} karakter)`}
+                            </span>
                           </label>
                           <span
                             className={[
@@ -775,33 +969,47 @@ export function SurveyFormView() {
                           value={entry.reason}
                           onChange={(e) => setIndicatorReason(ind.code, e.target.value)}
                           placeholder={copy.lowScoreReasonPlaceholder}
-                          className="w-full rounded-xl border border-amber-300 px-3 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
+                          className="w-full resize-y rounded-xl border border-rose-300 bg-rose-50/30 p-3 text-xs leading-relaxed text-slate-800 placeholder-slate-400 shadow-2xs transition-all outline-none focus:border-rose-500 focus:bg-white focus:ring-2 focus:ring-rose-100 md:text-sm"
                         />
                       </div>
                     )}
                   </div>
-                );
-              })}
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Kartu Saran / Inputan Umum (Identik panels/survey.blade.php) */}
+          <section className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] md:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <label htmlFor="survey-general-notes" className="block text-sm font-extrabold text-slate-800 md:text-base">
+                  {isEn ? "General Suggestions & Input" : "Saran / Inputan Umum"}
+                </label>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {isEn
+                    ? `Share appreciation, improvement suggestions, or strategic notes for ${COMPANY_NAME} (optional).`
+                    : `Sampaikan apresiasi, saran perbaikan, atau catatan strategis Anda kepada ${COMPANY_NAME} (opsional).`}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                {isEn ? "Optional" : "Opsional"}
+              </span>
             </div>
+
+            <textarea
+              id="survey-general-notes"
+              name="generalNotes"
+              rows={4}
+              value={generalNotes}
+              onChange={(e) => setGeneralNotes(e.target.value)}
+              placeholder={copy.generalNotesPlaceholder}
+              className="min-h-[110px] w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs leading-relaxed text-slate-800 placeholder-slate-400 shadow-2xs transition-all outline-none focus:border-[#003B73] focus:bg-white focus:ring-2 focus:ring-blue-100 md:text-sm"
+            />
           </section>
 
-          {/* Saran Umum, Consent UU PDP & Kirim */}
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
-            <div>
-              <label htmlFor="survey-general-notes" className="mb-1 block text-xs font-bold text-slate-700">
-                {copy.generalNotesLabel}
-              </label>
-              <textarea
-                id="survey-general-notes"
-                name="generalNotes"
-                rows={3}
-                value={generalNotes}
-                onChange={(e) => setGeneralNotes(e.target.value)}
-                placeholder={copy.generalNotesPlaceholder}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[var(--c-lrs-blue)] focus:outline-none"
-              />
-            </div>
-
+          {/* Kartu Persetujuan UU PDP, Turnstile & Tombol Submit Full-Width */}
+          <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.05)] md:p-6">
             <TurnstileWidget onToken={handleTurnstileToken} />
 
             <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs leading-relaxed text-slate-700">
@@ -812,26 +1020,44 @@ export function SurveyFormView() {
                 required
                 checked={consentAccepted}
                 onChange={(e) => setConsentAccepted(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[var(--c-lrs-blue)]"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#003B73]"
               />
               <span>{copy.consentLabel}</span>
             </label>
 
             {errorMsg && (
-              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
-                {errorMsg}
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800"
+              >
+                <svg
+                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"
+                  />
+                </svg>
+                <span className="leading-relaxed">{errorMsg}</span>
               </div>
             )}
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="kawan-btn-primary w-full rounded-xl px-6 py-3 text-sm font-extrabold text-white sm:w-auto disabled:opacity-60"
-              >
-                {submitting ? copy.submittingBtn : copy.submitSurveyBtn}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#003B73] px-6 py-4 text-sm font-black text-white shadow-md shadow-[#003B73]/25 transition-all duration-200 hover:bg-[#002D59] hover:shadow-lg hover:shadow-[#003B73]/35 focus:outline-none active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 md:text-base"
+            >
+              <span>{submitting ? copy.submittingBtn : copy.submitSurveyBtn}</span>
+              <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </button>
           </section>
         </form>
       )}

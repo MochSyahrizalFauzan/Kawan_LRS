@@ -4,6 +4,8 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import helmet from "helmet";
 import { HealthResponseSchema, SYSTEM_TIMEZONE } from "@kawan-lrs/shared";
 import { getWibTimestampParts } from "./core/auth-security/index.js";
+import { checkDatabaseConnection } from "./core/prisma.js";
+import { ensureRedisConnected } from "./core/redis.js";
 import { createAnalyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { createComplaintsRouter } from "./modules/complaints/complaints.routes.js";
 import { createMasterDataRouter } from "./modules/master-data/master-data.routes.js";
@@ -33,17 +35,35 @@ function parseAllowedOrigins(rawOrigin?: string): string[] {
   return parsed.length > 0 ? parsed : ["http://localhost:3000"];
 }
 
+function resolveTrustProxy(raw?: string): boolean | number | string {
+  const val = (raw ?? process.env.TRUST_PROXY ?? "1").trim().toLowerCase();
+  if (val === "false" || val === "0" || val === "off") {
+    return false;
+  }
+  if (val === "true" || val === "on") {
+    return true;
+  }
+  const num = Number.parseInt(val, 10);
+  if (Number.isInteger(num) && num >= 0) {
+    return num;
+  }
+  return 1;
+}
+
 export interface CreateAppOptions {
   readonly authRouterOptions?: AuthRouterOptions;
   readonly qrLinksRouterOptions?: QrLinksRouterOptions;
   readonly publicPortalRouterOptions?: PublicPortalRouterOptions;
   readonly settingsRouterOptions?: SettingsRouterOptions;
+  readonly trustProxy?: boolean | number | string;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   const allowedOrigins = parseAllowedOrigins();
 
+  app.set("trust proxy", options.trustProxy ?? resolveTrustProxy());
+  app.disable("x-powered-by");
   app.use(helmet());
   app.use(
     cors({
@@ -70,6 +90,25 @@ export function createApp(options: CreateAppOptions = {}): Express {
       timestampWib: getWibTimestampParts().isoWib,
     });
     res.status(200).json(payload);
+  });
+
+  app.get("/api/health/ready", async (_req: Request, res: Response) => {
+    const [mysqlOk, redisOk] = await Promise.all([
+      checkDatabaseConnection().catch(() => false),
+      ensureRedisConnected().catch(() => false),
+    ]);
+
+    const ready = Boolean(mysqlOk && redisOk);
+    res.status(ready ? 200 : 503).json({
+      status: ready ? "ready" : "degraded",
+      service: "kawan-lrs-backend",
+      timezone: SYSTEM_TIMEZONE,
+      timestampWib: getWibTimestampParts().isoWib,
+      checks: {
+        mysql: mysqlOk ? "ok" : "error",
+        redis: redisOk ? "ok" : "error",
+      },
+    });
   });
 
   // Fase 2A — Autentikasi Admin & MOD-08 (RBAC Dinamis + Audit Trail Global)
@@ -101,7 +140,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     void _next;
-    console.error("[kawan-lrs:backend] Unhandled error:", err.message);
+    const isProd = process.env.NODE_ENV === "production";
+    if (isProd) {
+      console.error("[kawan-lrs:backend] Unhandled error:", err.name || "Error", err.message);
+    } else {
+      console.error("[kawan-lrs:backend] Unhandled error:", err);
+    }
     res.status(500).json({
       error: "INTERNAL_SERVER_ERROR",
       message: "Terjadi kesalahan internal pada server.",

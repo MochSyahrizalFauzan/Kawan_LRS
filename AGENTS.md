@@ -59,7 +59,11 @@ Setiap modul di `backend/src/modules/<module-name>/` WAJIB memisahkan 5 lapisan 
    - 31 permission key granular lintas 8 modul + dukungan override per akun.
    - **Anti-Lockout**: Sistem wajib memblokir penghapusan, penonaktifan, perubahan peran, atau pencabutan izin RBAC pada **satu-satunya akun Super Admin aktif terakhir**.
 
-## Aturan Anti-Slop Kode
+## Aturan Anti-Slop Kode & Clean Code Modularity
+- **Guardrail Modularitas (`.agent/rules/clean-code-modularity.md` & `/refactor-clean-code`)**:
+  - Maksimal **300 baris efektif** (`skipBlankLines`, `skipComments`) per file `.ts`/`.tsx` (ditegakkan via ESLint Ratchet di `eslint.config.mjs`; dilarang menambah entri baru ke `LEGACY_OVERSIZED_FILES`).
+  - Maksimal **70 baris efektif** per fungsi backend/utility, **130 baris efektif** per komponen React JSX, **3 level nesting** (`max-depth: 3`), dan **4 parameter** (gunakan typed object parameter).
+  - Wajib pecah per sub-domain (backend: folder sub-service/helper + facade/barrel; frontend: custom hook `useXxx.ts` + sub-komponen) dan cantumkan rencana pemecahan file di `implementation_plan.md` sebelum menulis kode baru yang berpotensi > 250 baris.
 - **Minimal Diff**: Ubah hanya file yang relevan dengan tugas saat ini; hindari *drive-by refactor* di luar cakupan.
 - **Disiplin Dependency**: Dilarang menambah package npm baru tanpa alasan teknis yang jelas dan kompatibel dengan Node/Next/Prisma yang terpasang.
 - **Zero-Placeholder Production Leak**: Jangan pernah menyisipkan `any` tanpa alasan, mock hardcoded di jalur produksi, atau `console.log` sisa debugging.

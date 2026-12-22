@@ -53,39 +53,35 @@ export function createIpRateLimiter(options: RateLimiterOptions): RequestHandler
     return existing;
   }
 
+  async function tryConsumeRedis(
+    redis: Redis | null,
+    redisKey: string,
+    now: number,
+  ): Promise<{ count: number; resetAt: number } | null> {
+    if (!redis) return null;
+    try {
+      const connected = await ensureRedisConnected(redis);
+      if (!connected) return null;
+      const currentCount = await redis.incr(redisKey);
+      if (currentCount === 1) {
+        await redis.pexpire(redisKey, options.windowMs);
+      }
+      const ttlMs = await redis.pttl(redisKey);
+      return { count: currentCount, resetAt: now + (ttlMs > 0 ? ttlMs : options.windowMs) };
+    } catch {
+      return null;
+    }
+  }
+
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const ip = extractClientIp(req);
     const redisKey = `${keyPrefix}:${ip}`;
     const now = Date.now();
 
-    let count = 0;
-    let resetAt = now + options.windowMs;
-    let usedRedis = false;
-
     const redis = options.redisClient === undefined ? getRedisClient() : options.redisClient;
-    if (redis) {
-      try {
-        const connected = await ensureRedisConnected(redis);
-        if (connected) {
-          const currentCount = await redis.incr(redisKey);
-          if (currentCount === 1) {
-            await redis.pexpire(redisKey, options.windowMs);
-          }
-          const ttlMs = await redis.pttl(redisKey);
-          count = currentCount;
-          resetAt = now + (ttlMs > 0 ? ttlMs : options.windowMs);
-          usedRedis = true;
-        }
-      } catch {
-        usedRedis = false;
-      }
-    }
-
-    if (!usedRedis) {
-      const bucket = consumeMemory(redisKey, now);
-      count = bucket.count;
-      resetAt = bucket.resetAt;
-    }
+    const redisBucket = await tryConsumeRedis(redis, redisKey, now);
+    const bucket = redisBucket ?? consumeMemory(redisKey, now);
+    const { count, resetAt } = bucket;
 
     const remaining = Math.max(0, options.maxRequests - count);
     res.setHeader("X-RateLimit-Limit", String(options.maxRequests));

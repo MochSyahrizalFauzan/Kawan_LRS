@@ -1,325 +1,132 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "../../core/prisma.js";
+import { RbacAuditLogsRepository } from "./repositories/audit-logs.repository.js";
+import type { RoleWithPermissionsRecord, UserWithRoleRecord } from "./repositories/rbac-audit.types.js";
+import { RbacRolesOverridesRepository } from "./repositories/roles-overrides.repository.js";
+import { RbacUsersRepository } from "./repositories/users.repository.js";
 
-const USER_WITH_ROLE_INCLUDE = {
-  role: true,
-  _count: {
-    select: {
-      permissionOverrides: true,
-    },
-  },
-} as const;
-
-export type UserWithRoleRecord = Prisma.UserGetPayload<{
-  include: typeof USER_WITH_ROLE_INCLUDE;
-}>;
-
-const ROLE_WITH_PERMISSIONS_INCLUDE = {
-  rolePermissions: {
-    include: {
-      permission: true,
-    },
-  },
-  _count: {
-    select: {
-      users: true,
-    },
-  },
-} as const;
-
-export type RoleWithPermissionsRecord = Prisma.RoleGetPayload<{
-  include: typeof ROLE_WITH_PERMISSIONS_INCLUDE;
-}>;
+export type { RoleWithPermissionsRecord, UserWithRoleRecord };
 
 /**
- * MOD-08 Repository — User provisioning, 5 role + custom role, 31 permission, Anti-Lockout, dan Audit Trail.
- * Lapisan akses Prisma ORM murni & transaksi database.
- * DILARANG diimpor oleh modul lain (hanya diakses oleh `rbac-audit.service.ts`).
+ * MOD-08 Repository Facade — lapisan akses Prisma ORM murni & transaksi database.
+ * DILARANG diimpor oleh modul lain (hanya diakses oleh `rbac-audit.service.ts` & sub-servicenya).
  */
 export class RbacAuditRepository {
   readonly moduleCode = "MOD-08" as const;
+  private readonly usersRepo: RbacUsersRepository;
+  private readonly rolesOverridesRepo: RbacRolesOverridesRepository;
+  private readonly auditLogsRepo: RbacAuditLogsRepository;
 
-  constructor(private readonly client: PrismaClient = defaultPrisma) {}
+  constructor(private readonly client: PrismaClient = defaultPrisma) {
+    this.usersRepo = new RbacUsersRepository(client);
+    this.rolesOverridesRepo = new RbacRolesOverridesRepository(client);
+    this.auditLogsRepo = new RbacAuditLogsRepository(client);
+  }
 
   get prismaClient(): PrismaClient {
     return this.client;
   }
 
-  // ===========================================================================
-  // Users
-  // ===========================================================================
-
-  async findUserByIdentifier(identifier: string): Promise<UserWithRoleRecord | null> {
-    const cleaned = identifier.trim();
-    return this.client.user.findFirst({
-      where: {
-        OR: [{ email: cleaned.toLowerCase() }, { username: cleaned }],
-      },
-      include: USER_WITH_ROLE_INCLUDE,
-    });
+  findUserByIdentifier(identifier: string) {
+    return this.usersRepo.findUserByIdentifier(identifier);
   }
 
-  async findUserById(id: string): Promise<UserWithRoleRecord | null> {
-    return this.client.user.findUnique({
-      where: { id },
-      include: USER_WITH_ROLE_INCLUDE,
-    });
+  findUserById(id: string) {
+    return this.usersRepo.findUserById(id);
   }
 
-  async findUserByEmailOrUsername(
-    email: string,
-    username: string,
-    excludeUserId?: string,
-  ): Promise<{ id: string; email: string; username: string } | null> {
-    return this.client.user.findFirst({
-      where: {
-        ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
-        OR: [{ email: email.toLowerCase() }, { username }],
-      },
-      select: { id: true, email: true, username: true },
-    });
+  findUserByEmailOrUsername(email: string, username: string, excludeUserId?: string) {
+    return this.usersRepo.findUserByEmailOrUsername(email, username, excludeUserId);
   }
 
-  async listUsers(params: {
-    search?: string;
-    roleId?: string;
-    isActive?: boolean;
-    skip: number;
-    take: number;
-  }): Promise<{ items: UserWithRoleRecord[]; total: number }> {
-    const where: Prisma.UserWhereInput = {
-      ...(params.roleId ? { roleId: params.roleId } : {}),
-      ...(params.isActive !== undefined ? { isActive: params.isActive } : {}),
-      ...(params.search
-        ? {
-            OR: [
-              { fullName: { contains: params.search } },
-              { email: { contains: params.search } },
-              { username: { contains: params.search } },
-              { unit: { contains: params.search } },
-            ],
-          }
-        : {}),
-    };
-
-    const [items, total] = await this.client.$transaction([
-      this.client.user.findMany({
-        where,
-        include: USER_WITH_ROLE_INCLUDE,
-        orderBy: [{ createdAt: "asc" }],
-        skip: params.skip,
-        take: params.take,
-      }),
-      this.client.user.count({ where }),
-    ]);
-
-    return { items, total };
+  listUsers(params: { search?: string; roleId?: string; isActive?: boolean; skip: number; take: number }) {
+    return this.usersRepo.listUsers(params);
   }
 
-  async createUser(data: Prisma.UserUncheckedCreateInput): Promise<UserWithRoleRecord> {
-    return this.client.user.create({
-      data,
-      include: USER_WITH_ROLE_INCLUDE,
-    });
+  createUser(data: Prisma.UserUncheckedCreateInput) {
+    return this.usersRepo.createUser(data);
   }
 
-  async updateUser(id: string, data: Prisma.UserUncheckedUpdateInput): Promise<UserWithRoleRecord> {
-    return this.client.user.update({
-      where: { id },
-      data,
-      include: USER_WITH_ROLE_INCLUDE,
-    });
+  updateUser(id: string, data: Prisma.UserUncheckedUpdateInput) {
+    return this.usersRepo.updateUser(id, data);
   }
 
-  async updateLastLoginAt(id: string, at: Date): Promise<void> {
-    await this.client.user.update({
-      where: { id },
-      data: { lastLoginAt: at },
-    });
+  updateLastLoginAt(id: string, at: Date) {
+    return this.usersRepo.updateLastLoginAt(id, at);
   }
 
-  async deleteUser(id: string): Promise<void> {
-    await this.client.user.delete({
-      where: { id },
-    });
+  deleteUser(id: string) {
+    return this.usersRepo.deleteUser(id);
   }
 
-  // ===========================================================================
-  // Permissions & Roles
-  // ===========================================================================
-
-  async listPermissions() {
-    return this.client.permission.findMany({
-      orderBy: [{ moduleCode: "asc" }, { key: "asc" }],
-    });
+  listPermissions() {
+    return this.rolesOverridesRepo.listPermissions();
   }
 
-  async findPermissionsByKeys(keys: readonly string[]) {
-    if (keys.length === 0) return [];
-    return this.client.permission.findMany({
-      where: { key: { in: [...keys] } },
-    });
+  findPermissionsByKeys(keys: readonly string[]) {
+    return this.rolesOverridesRepo.findPermissionsByKeys(keys);
   }
 
-  async findPermissionByKey(key: string) {
-    return this.client.permission.findUnique({
-      where: { key },
-    });
+  findPermissionByKey(key: string) {
+    return this.rolesOverridesRepo.findPermissionByKey(key);
   }
 
-  async listRoles(): Promise<RoleWithPermissionsRecord[]> {
-    return this.client.role.findMany({
-      include: ROLE_WITH_PERMISSIONS_INCLUDE,
-      orderBy: [{ isSystem: "desc" }, { createdAt: "asc" }],
-    });
+  listRoles() {
+    return this.rolesOverridesRepo.listRoles();
   }
 
-  async findRoleById(id: string): Promise<RoleWithPermissionsRecord | null> {
-    return this.client.role.findUnique({
-      where: { id },
-      include: ROLE_WITH_PERMISSIONS_INCLUDE,
-    });
+  findRoleById(id: string) {
+    return this.rolesOverridesRepo.findRoleById(id);
   }
 
-  async findRoleByCode(code: string) {
-    return this.client.role.findUnique({
-      where: { code },
-    });
+  findRoleByCode(code: string) {
+    return this.rolesOverridesRepo.findRoleByCode(code);
   }
 
-  async createRoleWithPermissions(params: {
+  createRoleWithPermissions(params: {
     code: string;
     name: string;
     unit: string | null;
     description: string | null;
     isInternal: boolean;
     permissionIds: readonly string[];
-  }): Promise<RoleWithPermissionsRecord> {
-    return this.client.role.create({
-      data: {
-        code: params.code,
-        name: params.name,
-        unit: params.unit,
-        description: params.description,
-        isSystem: false,
-        isInternal: params.isInternal,
-        isSuperAdmin: false,
-        rolePermissions:
-          params.permissionIds.length > 0
-            ? {
-                createMany: {
-                  data: params.permissionIds.map((permissionId) => ({ permissionId })),
-                },
-              }
-            : undefined,
-      },
-      include: ROLE_WITH_PERMISSIONS_INCLUDE,
-    });
+  }) {
+    return this.rolesOverridesRepo.createRoleWithPermissions(params);
   }
 
-  async updateRole(
-    id: string,
-    data: Prisma.RoleUpdateInput,
-  ): Promise<RoleWithPermissionsRecord> {
-    return this.client.role.update({
-      where: { id },
-      data,
-      include: ROLE_WITH_PERMISSIONS_INCLUDE,
-    });
+  updateRole(id: string, data: Prisma.RoleUpdateInput) {
+    return this.rolesOverridesRepo.updateRole(id, data);
   }
 
-  async replaceRolePermissions(
-    roleId: string,
-    permissionIds: readonly string[],
-  ): Promise<RoleWithPermissionsRecord> {
-    return this.client.$transaction(async (tx) => {
-      await tx.rolePermission.deleteMany({
-        where: { roleId },
-      });
-
-      if (permissionIds.length > 0) {
-        await tx.rolePermission.createMany({
-          data: permissionIds.map((permissionId) => ({
-            roleId,
-            permissionId,
-          })),
-        });
-      }
-
-      return tx.role.findUniqueOrThrow({
-        where: { id: roleId },
-        include: ROLE_WITH_PERMISSIONS_INCLUDE,
-      });
-    });
+  replaceRolePermissions(roleId: string, permissionIds: readonly string[]) {
+    return this.rolesOverridesRepo.replaceRolePermissions(roleId, permissionIds);
   }
 
-  async deleteRole(id: string): Promise<void> {
-    await this.client.role.delete({
-      where: { id },
-    });
+  deleteRole(id: string) {
+    return this.rolesOverridesRepo.deleteRole(id);
   }
 
-  // ===========================================================================
-  // Per-User Permission Overrides
-  // ===========================================================================
-
-  async listUserOverrides(userId: string) {
-    return this.client.userPermissionOverride.findMany({
-      where: { userId },
-      include: { permission: true },
-      orderBy: [{ permission: { moduleCode: "asc" } }, { permission: { key: "asc" } }],
-    });
+  listUserOverrides(userId: string) {
+    return this.rolesOverridesRepo.listUserOverrides(userId);
   }
 
-  async findUserOverride(userId: string, permissionId: string) {
-    return this.client.userPermissionOverride.findUnique({
-      where: {
-        userId_permissionId: { userId, permissionId },
-      },
-      include: { permission: true },
-    });
+  findUserOverride(userId: string, permissionId: string) {
+    return this.rolesOverridesRepo.findUserOverride(userId, permissionId);
   }
 
-  async upsertUserOverride(params: {
+  upsertUserOverride(params: {
     userId: string;
     permissionId: string;
     allowed: boolean;
     reason: string | null;
     grantedById: string | null;
   }) {
-    return this.client.userPermissionOverride.upsert({
-      where: {
-        userId_permissionId: {
-          userId: params.userId,
-          permissionId: params.permissionId,
-        },
-      },
-      create: {
-        userId: params.userId,
-        permissionId: params.permissionId,
-        allowed: params.allowed,
-        reason: params.reason,
-        grantedById: params.grantedById,
-      },
-      update: {
-        allowed: params.allowed,
-        reason: params.reason,
-        grantedById: params.grantedById,
-      },
-      include: { permission: true },
-    });
+    return this.rolesOverridesRepo.upsertUserOverride(params);
   }
 
-  async deleteUserOverride(userId: string, permissionId: string): Promise<number> {
-    const res = await this.client.userPermissionOverride.deleteMany({
-      where: { userId, permissionId },
-    });
-    return res.count;
+  deleteUserOverride(userId: string, permissionId: string) {
+    return this.rolesOverridesRepo.deleteUserOverride(userId, permissionId);
   }
-
-  // ===========================================================================
-  // Audit Logs (Read-Only Queries)
-  // ===========================================================================
 
   buildAuditLogWhere(params: {
     module?: string;
@@ -328,66 +135,15 @@ export class RbacAuditRepository {
     search?: string;
     dateFrom?: Date;
     dateTo?: Date;
-  }): Prisma.AuditLogWhereInput {
-    const andClauses: Prisma.AuditLogWhereInput[] = [];
-
-    if (params.module) {
-      andClauses.push({ module: params.module });
-    }
-    if (params.action) {
-      andClauses.push({ action: { contains: params.action } });
-    }
-    if (params.actor) {
-      andClauses.push({
-        OR: [{ actorName: { contains: params.actor } }, { actorEmail: { contains: params.actor } }],
-      });
-    }
-    if (params.search) {
-      andClauses.push({
-        OR: [
-          { actorName: { contains: params.search } },
-          { actorEmail: { contains: params.search } },
-          { action: { contains: params.search } },
-          { targetRef: { contains: params.search } },
-          { reason: { contains: params.search } },
-        ],
-      });
-    }
-    if (params.dateFrom || params.dateTo) {
-      andClauses.push({
-        createdAt: {
-          ...(params.dateFrom ? { gte: params.dateFrom } : {}),
-          ...(params.dateTo ? { lte: params.dateTo } : {}),
-        },
-      });
-    }
-
-    return andClauses.length > 0 ? { AND: andClauses } : {};
-  }
-
-  async listAuditLogs(params: {
-    where: Prisma.AuditLogWhereInput;
-    skip: number;
-    take: number;
   }) {
-    const [items, total] = await this.client.$transaction([
-      this.client.auditLog.findMany({
-        where: params.where,
-        orderBy: [{ createdAt: "desc" }],
-        skip: params.skip,
-        take: params.take,
-      }),
-      this.client.auditLog.count({ where: params.where }),
-    ]);
-
-    return { items, total };
+    return this.auditLogsRepo.buildAuditLogWhere(params);
   }
 
-  async listAuditLogsForExport(where: Prisma.AuditLogWhereInput, limit = 5000) {
-    return this.client.auditLog.findMany({
-      where,
-      orderBy: [{ createdAt: "desc" }],
-      take: limit,
-    });
+  listAuditLogs(params: { where: Prisma.AuditLogWhereInput; skip: number; take: number }) {
+    return this.auditLogsRepo.listAuditLogs(params);
+  }
+
+  listAuditLogsForExport(where: Prisma.AuditLogWhereInput, limit = 5000) {
+    return this.auditLogsRepo.listAuditLogsForExport(where, limit);
   }
 }

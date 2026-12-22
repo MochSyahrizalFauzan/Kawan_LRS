@@ -15,9 +15,9 @@ const LOGO_CANDIDATE_PATHS = [
 const CARD_FONT_FAMILY = '"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
 
 const CATEGORY_BADGE_LABELS: Record<QrLockedCategory, string> = {
-  A: "Kategori A • Layanan & Dukungan",
-  B: "Kategori B • Pelaksanaan Proyek",
-  C: "Kategori C • Masa Pemeliharaan",
+  A: "Layanan & Dukungan",
+  B: "Pelaksanaan Proyek",
+  C: "Masa Pemeliharaan",
 };
 
 /**
@@ -132,30 +132,19 @@ export async function renderQrCardPng(input: QrPrintCardInput): Promise<Buffer> 
   const headlineText = isGeneral
     ? input.title || "Survei Kepuasan Umum"
     : input.projectName || input.title;
-  const sublineText = isGeneral
-    ? "Pengisian Mandiri • Non-Kontrak"
-    : [input.projectCode, input.clientName].filter(Boolean).join(" • ") || "Proyek Aktif LRS";
 
   const modeBadgeText =
     input.categoryMode === "LOCKED" && input.lockedCategory
       ? CATEGORY_BADGE_LABELS[input.lockedCategory]
-      : "Semua Kategori (Klien Bebas Pilih)";
+      : "Semua Kategori";
 
   const headlineLines = wrapSvgTextLines(headlineText, 36, 2);
-  const sublineLines = wrapSvgTextLines(sublineText, 48, 2);
   const urlLines = wrapSvgTextLines(input.shortUrl, 48, 2);
 
   const headlineTspans = headlineLines
     .map(
       (line, idx) =>
         `<tspan x="450" dy="${idx === 0 ? 0 : 34}">${escapeXml(line)}</tspan>`,
-    )
-    .join("");
-
-  const sublineTspans = sublineLines
-    .map(
-      (line, idx) =>
-        `<tspan x="450" dy="${idx === 0 ? 0 : 24}">${escapeXml(line)}</tspan>`,
     )
     .join("");
 
@@ -197,12 +186,11 @@ export async function renderQrCardPng(input: QrPrintCardInput): Promise<Buffer> 
 
   <!-- Header Perusahaan (Logo dikomposit di atas y=74..166) -->
   <text x="450" y="206" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="24" font-weight="800" fill="#003B73" letter-spacing="0.5">${escapeXml(COMPANY_NAME.toUpperCase())}</text>
-  <text x="450" y="236" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="16" font-weight="700" fill="#64748B" letter-spacing="2.4">SURVEI KEPUASAN PELANGGAN • FRM-QOP-06-02</text>
+  <text x="450" y="236" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="16" font-weight="700" fill="#64748B" letter-spacing="2.4">SURVEI KEPUASAN PELANGGAN</text>
 
   <!-- Kotak Identitas Proyek / Umum -->
-  <rect x="76" y="266" width="748" height="148" rx="22" fill="${boxFill}" stroke="${boxStroke}" stroke-width="2"/>
+  <rect x="76" y="266" width="748" height="78" rx="22" fill="${boxFill}" stroke="${boxStroke}" stroke-width="2"/>
   <text x="450" y="316" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="25" font-weight="800" fill="#0F172A">${headlineTspans}</text>
-  <text x="450" y="378" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="17" font-weight="600" fill="#475569">${sublineTspans}</text>
 
   <!-- Bingkai & Vektor QR Code ISO/IEC 18004 (430x430 pada x=235, y=456) -->
   <rect x="205" y="436" width="490" height="470" rx="28" fill="#FFFFFF" stroke="${isGeneral ? "#7DD3FC" : "#CBD5E1"}" stroke-width="2.5" ${isGeneral ? 'stroke-dasharray="10 8"' : ""}/>
@@ -216,7 +204,7 @@ export async function renderQrCardPng(input: QrPrintCardInput): Promise<Buffer> 
   <text x="450" y="960" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="18" font-weight="800" fill="${badgeTextColor}">${escapeXml(modeBadgeText)}</text>
 
   <!-- Kode & Masa Berlaku WIB -->
-  <text x="450" y="1014" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="17" font-weight="700" fill="#334155">${escapeXml(input.qrCodeLabel)}  •  ${escapeXml(input.expiryLabelWib)}</text>
+  <text x="450" y="1014" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="17" font-weight="700" fill="#334155">${escapeXml(input.qrCodeLabel)}</text>
 
   <!-- Kotak Short URL -->
   <rect x="96" y="1038" width="708" height="74" rx="16" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
@@ -224,8 +212,8 @@ export async function renderQrCardPng(input: QrPrintCardInput): Promise<Buffer> 
 
   <!-- Petunjuk Pindai -->
   <line x1="96" y1="1140" x2="804" y2="1140" stroke="#F1F5F9" stroke-width="2"/>
-  <text x="450" y="1174" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="16" font-weight="600" fill="#64748B">Arahkan kamera smartphone ke QR Code untuk membuka Portal KAWAN LRS tanpa login.</text>
-  <text x="450" y="1202" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="14" font-weight="600" fill="#94A3B8">Komitmen Mutu ISO 9001 &amp; SMAP ISO 37001 • ${escapeXml(COMPANY_NAME)}</text>
+  <text x="450" y="1174" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="16" font-weight="600" fill="#64748B">Arahkan kamera smartphone ke QR Code untuk membuka Portal KAWAN LRS.</text>
+  <text x="450" y="1202" text-anchor="middle" font-family='${CARD_FONT_FAMILY}' font-size="14" font-weight="600" fill="#94A3B8">Sistem Manajemen Anti Penyuapan • ISO 37001 • ${escapeXml(COMPANY_NAME)}</text>
 </svg>`;
 
   const composites: OverlayOptions[] = [];

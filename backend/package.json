@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src prisma",
     "test": "tsx --test src",
@@ -14,6 +14,8 @@
     "db:migrate": "tsx prisma/run-prisma.ts migrate dev --schema=prisma/schema.prisma",
     "db:push": "tsx prisma/run-prisma.ts db push --schema=prisma/schema.prisma",
     "db:seed": "tsx prisma/seed.ts",
+    "db:migrate-legacy": "tsx prisma/migrate-legacy-json.ts",
+    "db:migrate-legacy:dry-run": "tsx prisma/migrate-legacy-json.ts --dry-run",
     "db:studio": "tsx prisma/run-prisma.ts studio --schema=prisma/schema.prisma"
   },
   "dependencies": {

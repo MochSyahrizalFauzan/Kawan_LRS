@@ -23,14 +23,16 @@ import {
 } from "./validation.js";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const rootEnvPath = path.resolve(currentDir, "../../../../.env");
-const backendEnvPath = path.resolve(currentDir, "../../../.env");
-
-if (existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath, override: false });
-}
-if (existsSync(backendEnvPath)) {
-  dotenv.config({ path: backendEnvPath, override: false });
+for (const candidate of [
+  path.resolve(process.cwd(), ".env"),
+  path.resolve(process.cwd(), "../.env"),
+  path.resolve(currentDir, "../../../.env"),
+  path.resolve(currentDir, "../../../../.env"),
+  path.resolve(currentDir, "../../../../../.env"),
+]) {
+  if (existsSync(candidate)) {
+    dotenv.config({ path: candidate, override: false });
+  }
 }
 
 export interface S3StorageConfig {
@@ -76,6 +78,36 @@ export function getS3Client(): S3Client {
   return globalForS3.kawanS3Client;
 }
 
+function isBucketAlreadyPresentError(error: unknown): boolean {
+  const name = (error as { name?: string })?.name;
+  return name === "BucketAlreadyOwnedByYou" || name === "BucketAlreadyExists";
+}
+
+async function createBucketWithRegionFallback(bucket: string, client: S3Client): Promise<boolean> {
+  try {
+    await client.send(new CreateBucketCommand({ Bucket: bucket }));
+    return true;
+  } catch (createErr) {
+    if (isBucketAlreadyPresentError(createErr)) return true;
+    const createName = (createErr as { name?: string })?.name;
+    // Kompatibilitas S3 lokal (RustFS/MinIO) saat server default region `us-east-1`
+    // sementara env klien memakai region produksi seperti `ap-southeast-3`.
+    if (createName !== "InvalidLocationConstraint") throw createErr;
+
+    const fallbackClient = createS3Client({
+      ...getS3StorageConfig(),
+      region: "us-east-1",
+    });
+    try {
+      await fallbackClient.send(new CreateBucketCommand({ Bucket: bucket }));
+      return true;
+    } catch (fallbackErr) {
+      if (isBucketAlreadyPresentError(fallbackErr)) return true;
+      throw fallbackErr;
+    }
+  }
+}
+
 /**
  * Memastikan bucket S3 / RustFS tersedia (idempotent).
  */
@@ -90,34 +122,7 @@ export async function ensureBucketExists(
     const statusCode = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
     const errName = (error as { name?: string })?.name;
     if (statusCode === 404 || errName === "NotFound" || errName === "NoSuchBucket") {
-      try {
-        await client.send(new CreateBucketCommand({ Bucket: bucket }));
-        return true;
-      } catch (createErr) {
-        const createName = (createErr as { name?: string })?.name;
-        if (createName === "BucketAlreadyOwnedByYou" || createName === "BucketAlreadyExists") {
-          return true;
-        }
-        // Kompatibilitas S3 lokal (RustFS/MinIO) saat server default region `us-east-1`
-        // sementara env klien memakai region produksi seperti `ap-southeast-3`.
-        if (createName === "InvalidLocationConstraint") {
-          const fallbackClient = createS3Client({
-            ...getS3StorageConfig(),
-            region: "us-east-1",
-          });
-          try {
-            await fallbackClient.send(new CreateBucketCommand({ Bucket: bucket }));
-            return true;
-          } catch (fallbackErr) {
-            const fallbackName = (fallbackErr as { name?: string })?.name;
-            if (fallbackName === "BucketAlreadyOwnedByYou" || fallbackName === "BucketAlreadyExists") {
-              return true;
-            }
-            throw fallbackErr;
-          }
-        }
-        throw createErr;
-      }
+      return createBucketWithRegionFallback(bucket, client);
     }
     throw error;
   }

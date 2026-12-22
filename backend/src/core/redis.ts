@@ -5,14 +5,16 @@ import dotenv from "dotenv";
 import { Redis, type RedisOptions } from "ioredis";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const rootEnvPath = path.resolve(currentDir, "../../../.env");
-const backendEnvPath = path.resolve(currentDir, "../../.env");
-
-if (existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath, override: false });
-}
-if (existsSync(backendEnvPath)) {
-  dotenv.config({ path: backendEnvPath, override: false });
+for (const candidate of [
+  path.resolve(process.cwd(), ".env"),
+  path.resolve(process.cwd(), "../.env"),
+  path.resolve(currentDir, "../../.env"),
+  path.resolve(currentDir, "../../../.env"),
+  path.resolve(currentDir, "../../../../.env"),
+]) {
+  if (existsSync(candidate)) {
+    dotenv.config({ path: candidate, override: false });
+  }
 }
 
 const globalForRedis = globalThis as unknown as {

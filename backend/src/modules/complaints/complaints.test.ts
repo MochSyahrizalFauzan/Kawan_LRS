@@ -192,6 +192,7 @@ describe("MOD-04 (complaints) — Unit & Live MySQL + Redis + RustFS Integration
         timelineNotes: { action: string }[];
       };
       createdComplaintIds.push(created.id);
+      assert.match(created.ticketNo, /^KLH-\d{8}-[0-9A-F]{6}$/);
       assert.equal(created.source, ComplaintSource.MANUAL_ADMIN);
       assert.equal(created.status, "OPEN");
       assert.equal(created.picName, personnel.name);

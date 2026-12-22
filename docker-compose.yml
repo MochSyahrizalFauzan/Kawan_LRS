@@ -74,12 +74,22 @@ services:
       NODE_ENV: production
       TZ: Asia/Jakarta
       PORT: 4000
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      ENABLE_BACKGROUND_WORKERS: ${ENABLE_BACKGROUND_WORKERS:-true}
+      SLA_CRON_EXPRESSION: ${SLA_CRON_EXPRESSION:-*/15 * * * *}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
       DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-rootpassword}@mysql:3306/${MYSQL_DATABASE:-kawan_lrs}
       REDIS_URL: redis://redis:6379
       S3_ENDPOINT: http://rustfs:9000
       S3_FORCE_PATH_STYLE: "true"
     ports:
       - "${BACKEND_PORT:-4000}:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       mysql:
         condition: service_healthy
@@ -96,18 +106,23 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+        NEXT_PUBLIC_SMAP_URL: ${NEXT_PUBLIC_SMAP_URL:-https://lrs.co.id/about-us/smap}
     container_name: kawan-lrs-frontend
     restart: unless-stopped
     environment:
       NODE_ENV: production
       TZ: Asia/Jakarta
+      HOSTNAME: "0.0.0.0"
       PORT: 3000
+      INTERNAL_API_URL: http://backend:4000
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+      NEXT_PUBLIC_SMAP_URL: ${NEXT_PUBLIC_SMAP_URL:-https://lrs.co.id/about-us/smap}
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   kawan_mysql_data:

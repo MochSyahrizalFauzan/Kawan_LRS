@@ -83,7 +83,7 @@ const ID_COPY: PublicPortalCopy = {
   smapSubtitle: "PT Len Railway Systems berkomitmen penuh terhadap integritas dan layanan bebas penyuapan.",
   smapCta: "Lihat Komitmen",
   // Survey
-  surveyHeaderBadge: "FRM-QOP-06-02 • Survei Kepuasan Pelanggan",
+  surveyHeaderBadge: "Survei Kepuasan Pelanggan",
   surveyTitle: "Formulir Survei Kepuasan Pelanggan",
   surveySubtitle: "Berikan penilaian Tingkat Kepentingan & Tingkat Kepuasan pada skala 1–5 untuk setiap indikator.",
   selectCategoryHeading: "1. Pilih Kategori Survei",
@@ -101,8 +101,8 @@ const ID_COPY: PublicPortalCopy = {
   scaleGuideLow: "1–2: Kurang Puas / Tidak Penting",
   scaleGuideNeutral: "3: Cukup / Netral",
   scaleGuideHigh: "4–5: Puas / Sangat Penting",
-  importanceLabel: "Tingkat Kepentingan (I)",
-  satisfactionLabel: "Tingkat Kepuasan (S)",
+  importanceLabel: "Tingkat Kepentingan",
+  satisfactionLabel: "Tingkat Kepuasan",
   lowScoreReasonLabel: "Alasan Wajib (Skor Kepuasan < 4)",
   lowScoreReasonPlaceholder: "Jelaskan kendala atau hal yang perlu kami perbaiki (minimal 10 karakter)...",
   lowScoreReasonHint: (count, min) =>

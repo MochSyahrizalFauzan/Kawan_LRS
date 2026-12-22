@@ -1,0 +1,28 @@
+# Git & IDE
+.git
+.gitignore
+.vscode
+.idea
+
+# Dependencies & Build Artifacts
+node_modules
+**/node_modules
+**/dist
+frontend/.next
+frontend/out
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER bake into image)
+.env
+.env.*
+!.env.example
+
+# Legacy Prototype (READ-ONLY local reference only)
+legacy-laravel
+
+# Logs, Tests & Temporary Files
+*.log
+npm-debug.log*
+coverage
+tmp-*
+.tmp-*

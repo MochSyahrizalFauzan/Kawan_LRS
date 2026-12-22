@@ -20,6 +20,8 @@
     "db:migrate": "npm run db:migrate -w backend",
     "db:push": "npm run db:push -w backend",
     "db:seed": "npm run db:seed -w backend",
+    "db:migrate-legacy": "npm run db:migrate-legacy -w backend",
+    "db:migrate-legacy:dry-run": "npm run db:migrate-legacy:dry-run -w backend",
     "db:studio": "npm run db:studio -w backend",
     "infra:up": "docker compose up -d mysql redis rustfs",
     "infra:down": "docker compose down",

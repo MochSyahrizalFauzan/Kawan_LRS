@@ -92,6 +92,22 @@ async function savePreviewInternal<TPreview>(
   return { token, expiresInSeconds: IMPORT_PREVIEW_TTL_SECONDS };
 }
 
+async function readPreviewFromRedis<TPreview>(
+  redis: Redis | null,
+  fullKey: string,
+): Promise<StoredImportPreview<TPreview> | null> {
+  if (!redis) return null;
+  try {
+    const connected = await ensureRedisConnected(redis);
+    if (!connected) return null;
+    const raw = await redis.get(fullKey);
+    return raw ? (JSON.parse(raw) as StoredImportPreview<TPreview>) : null;
+  } catch {
+    // Fall back to memory store
+    return null;
+  }
+}
+
 async function consumePreviewInternal<TPreview>(
   prefix: string,
   token: string,
@@ -102,23 +118,8 @@ async function consumePreviewInternal<TPreview>(
   const fullKey = `${prefix}:${token}`;
   const redis = redisClient === undefined ? getRedisClient() : redisClient;
 
-  let entry: StoredImportPreview<TPreview> | null = null;
-  let fromRedis = false;
-
-  if (redis) {
-    try {
-      const connected = await ensureRedisConnected(redis);
-      if (connected) {
-        const raw = await redis.get(fullKey);
-        if (raw) {
-          entry = JSON.parse(raw) as StoredImportPreview<TPreview>;
-          fromRedis = true;
-        }
-      }
-    } catch {
-      // Fall back to memory store
-    }
-  }
+  let entry = await readPreviewFromRedis<TPreview>(redis, fullKey);
+  const fromRedis = entry !== null;
 
   if (!entry) {
     pruneExpiredMemory();
